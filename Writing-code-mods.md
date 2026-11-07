@@ -5,7 +5,8 @@ dialogue conditions and effects, save data, interface pieces, debug commands, an
 the game's own code. This page is the practical guide. The engine-side contract and its evidence are in
 [`docs/modding.md`](https://github.com/VlcekM/MeitouClient/blob/master/docs/modding.md).
 
-Code-mod API version: **1**. RE_Kenshi plugins and BepInEx are not supported.
+Code-mod API version: **2** (from nightly `v0.16.1-nightly.20261108`; earlier builds run API 1 only). API 1 mods still load.
+RE_Kenshi plugins and BepInEx are not supported.
 
 ## A code mod in five minutes
 
@@ -63,7 +64,8 @@ Code-mod API version: **1**. RE_Kenshi plugins and BepInEx are not supported.
    ```json
    {
      "id": "mymod",
-     "apiVersion": 1,
+     "version": "1.0.0",
+     "apiVersion": 2,
      "assemblies": ["MyMod.dll"],
      "entry": "MyMod.MyMod"
    }
@@ -77,15 +79,23 @@ Code-mod API version: **1**. RE_Kenshi plugins and BepInEx are not supported.
 | Key | Meaning |
 | --- | --- |
 | `id` | Your mod's identity: letters, digits, `.`, `_`, `-`, at most 64 characters. It keys your save data, your Harmony instance and your log lines. Never change it once players have saves. |
-| `apiVersion` | The code-mod API you built for. A different number than the game's refuses the mod with a message. |
+| `version` | Optional. Your mod's [SemVer](https://semver.org/) version (`1.2.0`). Other mods' version ranges check it. |
+| `apiVersion` | The code-mod API you built for: 1 or 2. A number the game doesn't run refuses the mod with a message. |
 | `assemblies` | Your DLL file names in the mod folder, loaded in order. Don't list the game's DLLs. |
 | `entry` | The full name of your `IMod` class. It needs a public parameterless constructor. |
+| `dependencies` | Optional, API 2. Code mods yours builds on, by their `id`. See [Depending on another mod](#depending-on-another-mod). |
+| `loadAfter` | Optional, API 2. Ids of code mods that must load before yours when they are enabled. Ordering only. |
+| `incompatible` | Optional, API 2. Code mods yours must not run beside: an id, or `{ "id": ..., "version": "<3.0.0" }`. |
+| `gameVersion` | Optional, API 2. The Meitou versions you built against, e.g. `">=0.16.0 <0.17.0"`. A nightly counts as its release: `0.16.1-nightly.x` is `0.16.1`. |
 
+Version ranges are comparators separated by spaces that must all hold: `>=`, `>`, `<=`, `<`, `=` (a bare version is `=`).
 Comments and trailing commas are allowed.
 
 ## What happens at start
 
-- The game loads the **enabled** mods of the mod list, in order. A disabled mod's DLL is never opened.
+- The game loads the **enabled** mods of the mod list, in order. A disabled mod's DLL is never opened. Nothing reorders the list on its
+  own; the launcher's **Arrange** button proposes an order that satisfies every dependency and shows the moves before applying them.
+- A mod whose dependency is missing, disabled, later in the list, refused, or out of its version range is refused too, with a message.
 - Only mods the player **trusted** in the launcher run their code. Others load as data only, with a message in game and in `log.txt`.
 - Each mod gets its own load context. The game's DLLs and Harmony always come from the game, even if your folder has copies. Any other
   library you ship loads from your folder, so two mods can use different versions of it.
@@ -177,6 +187,45 @@ world: read the context, queue commands, return the status text.
 Define your own `SimCommand` records, queue them with `c.Enqueue` (or a debug row's `Enqueue`), and handle them in your system's
 `Inputs`.
 
+## Depending on another mod
+
+A mod can build on another code mod (a framework) and use its types directly, with one shared copy:
+
+```json
+"dependencies": [
+  "rivalry.core",
+  { "id": "settlement.visitors", "version": ">=1.2.0 <2.0.0", "optional": true }
+]
+```
+
+- A string is a required dependency on any version; an object takes `id`, a `version` range and `optional`.
+- Dependencies must be **above** your mod in the mod list (Arrange fixes that) and initialize first.
+- Reference the framework's DLL with `Private="false"`, like the game's, and don't list it in your `assemblies`.
+- A required dependency that can't load refuses your mod. A missing optional one is left out and your mod loads without it.
+
+```csharp
+public void Initialize(ModContext c)
+{
+    var rivalry = c.Dependency<IRivalryApi>("rivalry.core")!;      // required: never null
+    if (c.HasDependency("settlement.visitors")) UseVisitors(c);    // optional: test first
+}
+
+// Apart and not inlined: .NET resolves the types a method names when it compiles it.
+[MethodImpl(MethodImplOptions.NoInlining)]
+static void UseVisitors(ModContext c) => c.Dependency<VisitorsMod>("settlement.visitors")!.AddBuyer(/* ... */);
+```
+
+Name an optional mod's types only in methods like `UseVisitors`, never in `Initialize` itself, a field or a lambda it creates: when the mod
+is absent, that throws and your mod is refused.
+
+**Writing a framework:** put the public surface in one DLL listed in `assemblies`, expose an interface your entry type implements, and
+bump the major version when you break it (dependents pin `>=1.2.0 <2.0.0`). If you take registrations from dependents, key them by the
+caller's `c.Id` and implement `IModDependents` to drop them when a dependent fails. Also list your `.mod` in dependents' FCS header
+dependencies so the data sorts too. Details: [`docs/modding-dependencies.md`](https://github.com/VlcekM/MeitouClient/blob/master/docs/modding-dependencies.md).
+
+Saves record the code mods they were made with (`meitou-mods/environment.json`); loading with a mod gone, updated or reordered shows a
+notice. The save always loads.
+
 ## Harmony
 
 Everything the registrations don't cover is a [Harmony](https://harmony.pardeike.net/) patch: `c.Harmony` is your instance, named after
@@ -228,9 +277,18 @@ The reasons a mod is refused, as `log.txt` and the game show them:
 | has not been allowed to | Trust it in the launcher (Play, or the **Code mods** button on the Mods page). |
 | bad meitou.json | Fix the manifest; the message says which key. |
 | built for code-mod API n | Rebuild against the current Meitou. |
-| id is taken by mod X | Another enabled mod uses your id. |
+| uses dependencies, ..., which need apiVersion 2 | Set `apiVersion` to 2. |
+| built for Meitou range; this is x | `gameVersion` excludes this Meitou: update the mod or the game. |
+| needs X, which is not installed / not enabled | Install or enable X. |
+| needs X, which loads after it | Move X above your mod (or press **Arrange** in the launcher). |
+| needs X, which is refused: ... | Fix X first; the reason follows. |
+| needs X range; v is installed | Install a version of X in the range. |
+| must load after X | Move X above your mod (or **Arrange**). |
+| is incompatible with X | Disable one of the two. |
+| id is taken by mod X | Another mod that loads first uses your id. |
 | X.dll is missing | List only DLLs that are in the mod folder. |
 | X.dll is one of the game's own assemblies | Remove the game's DLL from `assemblies`. |
+| X.dll comes from one of its dependencies | Remove the framework's DLL from `assemblies`. |
 | entry type ... | Check `entry`: full name, implements `IMod`, public parameterless constructor. |
 | failed to start | `Initialize` threw; the stack trace is in `log.txt`. |
 
