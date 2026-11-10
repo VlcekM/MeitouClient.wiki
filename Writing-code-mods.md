@@ -21,16 +21,18 @@ RE_Kenshi plugins and BepInEx are not supported.
        <ImplicitUsings>enable</ImplicitUsings>
      </PropertyGroup>
      <ItemGroup>
-       <Reference Include="C:\Games\Meitou\Meitou.Modding.dll" Private="false" />
+       <!-- The game: Meitou.Modding (IMod, ModContext, ...) and Meitou.Game.Ui -->
+       <Reference Include="C:\Games\Meitou\MeitouClient.dll" Private="false" />
        <Reference Include="C:\Games\Meitou\Meitou.Simulation.dll" Private="false" />
        <Reference Include="C:\Games\Meitou\Meitou.Data.dll" Private="false" />
        <Reference Include="C:\Games\Meitou\Meitou.Core.dll" Private="false" />
        <Reference Include="C:\Games\Meitou\0Harmony.dll" Private="false" />
-       <!-- Only for interface work: -->
-       <Reference Include="C:\Games\Meitou\Meitou.Ui.dll" Private="false" />
      </ItemGroup>
    </Project>
    ```
+
+   Releases after v0.17.1 have no `Meitou.Modding.dll` or `Meitou.Ui.dll`: both are compiled into `MeitouClient.dll`, and a mod built
+   against v0.17.1 or earlier must be rebuilt.
 
 3. Write the entry type:
 
@@ -166,7 +168,7 @@ This claims the number so no other mod uses it. Whether such records survive the
 
 ### Interface
 
-`c.AddUi(extension)` takes an `IUiExtension` (from `Meitou.Ui`): your own styles, controls and actions, overrides of vanilla ones, and
+`c.AddUi(extension)` takes an `IUiExtension` (from `Meitou.Game.Ui`, in `MeitouClient.dll`): your own styles, controls and actions, overrides of vanilla ones, and
 contributions to HUD slots (`UiSlots`).
 
 ### Debug menu rows
