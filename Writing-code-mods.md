@@ -1,7 +1,7 @@
 # Writing code mods
 
 Meitou runs ordinary Kenshi mods (`.mod` data, textures, meshes) unchanged. A **code mod** adds C# code on top: new simulation systems,
-dialogue conditions and effects, save data, interface pieces, debug commands, and [Harmony](https://harmony.pardeike.net/) patches on
+dialogue conditions and effects, combat hit callbacks, equipment slots, save data, interface pieces, settings, debug commands, and [Harmony](https://harmony.pardeike.net/) patches on
 the game's own code. This page is the practical guide. The engine-side contract and its evidence are in
 [`docs/modding.md`](https://github.com/VlcekM/MeitouClient/blob/master/docs/modding.md).
 
@@ -10,13 +10,14 @@ RE_Kenshi plugins and BepInEx are not supported.
 
 ## A code mod in five minutes
 
-1. Make a class library for `net10.0`.
+1. Make a class library for `net11.0` (the standard builds on every platform since v0.17.4; `net10.0` for the legacy macOS build and
+   for v0.17.3 and older).
 2. Reference the DLLs from your Meitou install folder, with `Private="false"`, because the game supplies them at run time:
 
    ```xml
    <Project Sdk="Microsoft.NET.Sdk">
      <PropertyGroup>
-       <TargetFramework>net10.0</TargetFramework>
+       <TargetFramework>net11.0</TargetFramework>
        <Nullable>enable</Nullable>
        <ImplicitUsings>enable</ImplicitUsings>
      </PropertyGroup>
@@ -73,8 +74,7 @@ RE_Kenshi plugins and BepInEx are not supported.
    }
    ```
 
-6. Enable the mod in the Meitou launcher and press Play. The launcher asks whether to trust it; say yes. Your log line appears in
-   `log.txt` next to the game.
+6. Enable the mod in the Meitou launcher and press Play. Your log line appears in `log.txt` next to the game.
 
 ## The manifest
 
@@ -98,7 +98,7 @@ Comments and trailing commas are allowed.
 - The game loads the **enabled** mods of the mod list, in order. A disabled mod's DLL is never opened. Nothing reorders the list on its
   own; the launcher's **Arrange** button proposes an order that satisfies every dependency and shows the moves before applying them.
 - A mod whose dependency is missing, disabled, later in the list, refused, or out of its version range is refused too, with a message.
-- Only mods the player **trusted** in the launcher run their code. Others load as data only, with a message in game and in `log.txt`.
+- Every enabled code mod runs its code; enabling it is the player's consent. There is no trust list or question.
 - Each mod gets its own load context. The game's DLLs and Harmony always come from the game, even if your folder has copies. Any other
   library you ship loads from your folder, so two mods can use different versions of it.
 - `Initialize` runs **once**, after the game data is loaded and before any world exists, on a background thread.
@@ -166,10 +166,54 @@ foreach (var record in c.Records(5000)) { /* ... */ }
 
 This claims the number so no other mod uses it. Whether such records survive the data merge and saves is not tested yet.
 
+### Equipment slots
+
+```csharp
+c.AddEquipmentSlot(new ModSlot("mymod_hands", 10, 2, 2, 300, 120));   // section, FCS slot, width, height, x, y
+```
+
+`ModSlot` is in `Meitou.Simulation.Items`. Builds after `v0.17.5-nightly.20261112.2`.
+
+- The slot is a new inventory section, named by its first argument. ARMOUR and ITEM records whose FCS `slot` is the second argument go in
+  it, so the items stay an ordinary data mod: set `slot` in your `.mod` (10 is ATTACH_GLOVES, 11 ATTACH_NECK).
+- Allowed `slot` numbers: 4, 10, 11, or 15 and up. The others are the game's. A game section name, or a name or number another mod took,
+  refuses your mod.
+- It holds one item, 1 to 20 cells wide and high, and counts as worn gear like the vanilla clothing slots: armour stats, the character's
+  look, equipping, trade, looting and locks.
+- It shows in the character and loot windows as a copy of the belt slot, at `x`, `y` layout pixels (UI scale 1) from the window's top-left
+  corner. Pick a free spot: the window doesn't grow. Animals get none.
+- Saves store the section name. Loaded without your mod, the item goes back to the character's main grid.
+
+### Combat hits
+
+- A registered system implementing `ICombatHitObserver` gets `HitResolved(World, in CombatHit)` once for every landed melee or projectile
+  hit and every execution blow: damage dealt, armour absorbed, the body part hit, attacker and victim. It may read the world and change its
+  own state; game changes go through queued commands. A throw disables it for that world.
+- `c.AddCombatHitFeed(hits => ...)` is for display only (blood, hit markers): once a frame on the render thread, the hits since the last
+  frame. Don't touch the world there, and copy what you keep: the list is reused.
+
 ### Interface
 
 `c.AddUi(extension)` takes an `IUiExtension` (from `Meitou.Game.Ui`, in `MeitouClient.dll`): your own styles, controls and actions, overrides of vanilla ones, and
 contributions to HUD slots (`UiSlots`).
+
+### Settings
+
+```csharp
+public sealed class MySettings
+{
+    [Setting("Dog count", Min = 0, Max = 20)] public int Dogs { get; set; } = 5;
+    [Setting("Loud dogs")] public bool Loud { get; set; }
+}
+
+var group = c.AddSettings(new MySettings());
+group.Changed += setting => { /* copy into your system's inputs */ };
+```
+
+Once per mod. The marked properties appear under your mod on the Settings screen's Mods page: a `bool` as a switch, numbers as sliders
+(`Min` and `Max` required, optional `Step`), an enum or a `string` with `Options` as a list. The player's values are kept between runs and
+set before `AddSettings` returns; your initial values are the defaults. The page sets a property outside the tick, so copy what the
+simulation needs in a serial step.
 
 ### Debug menu rows
 
@@ -276,7 +320,6 @@ The reasons a mod is refused, as `log.txt` and the game show them:
 
 | Message | Fix |
 | --- | --- |
-| has not been allowed to | Trust it in the launcher (Play, or the **Code mods** button on the Mods page). |
 | bad meitou.json | Fix the manifest; the message says which key. |
 | built for code-mod API n | Rebuild against the current Meitou. |
 | uses dependencies, ..., which need apiVersion 2 | Set `apiVersion` to 2. |
@@ -296,5 +339,5 @@ The reasons a mod is refused, as `log.txt` and the game show them:
 
 ## Trust and safety
 
-A code mod runs with your user's rights, like any program you install. Meitou cannot sandbox it. Players choose per mod in the launcher:
-Play asks about new code mods, and the **Code mods** button on the Mods page changes or takes back a choice at any time.
+A code mod runs with your user's rights, like any program you install. Meitou cannot sandbox it. Installing and enabling a code mod is the
+consent: the game runs every enabled code mod's code without asking.
