@@ -6,7 +6,7 @@ the game's own code. This page is the practical guide. The engine-side contract 
 [`docs/modding.md`](https://github.com/VlcekM/MeitouClient/blob/master/docs/modding.md).
 
 Code-mod API version: **2** (builds after `v0.16.1-nightly.20261107`; that nightly and older run API 1 only). API 1 mods still load.
-RE_Kenshi plugins and BepInEx are not supported.
+BepInEx is not supported; for RE_Kenshi plugins see [RE_Kenshi compatibility](RE_Kenshi-compatibility).
 
 ## A code mod in five minutes
 
