@@ -1,5 +1,3 @@
-# RE_Kenshi compatibility
-
 MeitouClient never loads RE_Kenshi plugin DLLs: they are built for the original game's binary and cannot run on a different engine.
 A mod's ordinary content (its `.mod` data, textures, meshes, sounds) always loads as usual, and so do the data entries of its
 `RE_Kenshi.json` (`FileRebinds`, `SoundBanks`).
