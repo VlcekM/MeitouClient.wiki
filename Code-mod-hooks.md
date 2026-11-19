@@ -4,6 +4,11 @@ every edge case, is in [`docs/modding.md` "Registration surface"](https://github
 
 Hooks exist only where a Harmony patch would break the game's determinism or saves without an error. Everything else is a Harmony patch.
 
+Build against the `Meitou.References` package on NuGet, versioned as the release; no game install is needed:
+`<PackageReference Include="Meitou.References" Version="<game version>" />`. Setting `<MeitouPublicized>true</MeitouPublicized>` in the
+project lets the mod reach the game's non-public types and members too; those change between releases without notice, so a mod using them
+names its `gameVersion`. Details: [Reference package](https://github.com/VlcekM/MeitouClient/blob/master/docs/modding.md#reference-package).
+
 ## Three kinds of hook
 
 | Kind | How you register | Where it runs |
@@ -21,11 +26,20 @@ Rules shared by every hook:
   given, queue commands, and copy any list you keep (the game reuses them).
 - **Display-only state** (task bars, meters, bone meshes, sounds) is not saved or hashed: keep your own state in `IModSaveData` and set it
   again after a load, for example in `IWorldReady`.
-- **Codes and numbers you claim start at 1000** (dialogue codes, record types, task/job/goal types, weather kinds). A code another mod holds
-  refuses the second mod.
+- **Codes and numbers you claim start at 1000** (dialogue codes, record types, task/job/goal types). A code another mod holds refuses the
+  second mod. Weather kinds also start at 1000, but nothing claims them, so two mods can pick the same one.
 - Without any registration for a hook, the game builds nothing for it, so unused hooks cost nothing.
 
 ## Simulation
+
+### Data phase
+
+`IModDataPhase.EditData(ModDataContext data)` on your mod's entry type: once per session while the game data loads, after every data file
+and translation is merged and before anything is built from the records, in `mods.cfg` order and before any mod's `Initialize`. Read the
+merged `data.Data`; change it as a `.mod` file would with `data.Edit(id)`, `Add(id, type, name)`, `Remove(id)` and `Apply(record)`. A throw,
+or a change that fails the check, merges none of your changes and leaves the mod out for the session; changes already merged are never
+undone. Records added or renamed here are not translated. `Harmony`, saved settings and `Dependency<T>` are not offered here. Name the
+releases that have it in `gameVersion`. Details: [Data phase](https://github.com/VlcekM/MeitouClient/blob/master/docs/modding.md#data-phase).
 
 ### Tick systems
 
@@ -87,6 +101,8 @@ your own names it in WEAPON `meitou skill` after `c.AddSkill`.
 | Bone anchors | `cold.DrawAnchor = new DrawAnchor(carrier, bone, offset, rotation)` | Draw a character on another's bone (a rider on a mount). Display only. |
 | Bone meshes | `cold.SetBoneMesh(new BoneMesh(key, mesh, bone, offset, rotation))` / `RemoveBoneMesh(key)` | Hang a rigid mesh on a bone (a saddle). Display only. |
 | Lasting ids | `world.LastingIds.GetOrGive(character)`, `Find(id)`, `KeptIds()` | A 64-bit id that stays with a character for life, across saves. Shared by all mods. |
+| Hunger level | `cold.FedTo` | A hunger level that comes before the game's rule, for a captive your squad carries. Not saved. |
+| Body shapes | Data only | A race's anatomy of any length, extra or missing parts, and new part types such as a tail are plain records. See [bodies of other shapes](https://github.com/VlcekM/MeitouClient/blob/master/docs/game/character-stats.md#bodies-of-other-shapes-meitou). |
 
 ## Items and trade
 
@@ -157,7 +173,7 @@ your mod gives the squad back to the player, with a notice, so removing the mod 
 
 | Hook | What it does |
 | --- | --- |
-| `SetSquadAutonomy(squad, on, Independent, Owner)` | The AI runs a player squad; `ChangeAi`, `StartContract`, `EndContract`, `SetSquadHome` give it packages and a home. `Independent: true`: a squad the player does not lead (staff, caravans). |
+| `SetSquadAutonomy(squad, on, Independent, Owner)` | The AI runs a player squad; `ChangeAi`, `StartContract`, `EndContract`, `SetSquadHome` give it packages and a home. `Independent: true`: a squad the player does not lead (staff, caravans). `StartContract { AnyRange = true }` lets a contract's assault take its target anywhere, not only within the manoeuvre's reach. |
 | `SetSquadUncounted(squad, on, Owner)` | Keep a squad out of `max faction size`. |
 | `SetSquadPurse(squad, own, Owner)` | A squad pays and earns from its own money. |
 | `SetSquadShop(squad, on, Template, Owner)` | A shopkeeper of the player's faction the player trades with. |
@@ -169,6 +185,7 @@ your mod gives the squad back to the player, with a notice, so removing the mod 
 | `VisitTown` command | Send a wandering trader to a player town for N hours. |
 | `BedSystem.PlayerBedRent` | Make NPCs pay to sleep in the player's beds. |
 | `Squad.ModTags[c.Id]`, `PlayerTown.ModTags[c.Id]` | Your saved tag on a player squad or outpost (their ids change at every load). |
+| `ProductionSystem.SitOn(world, slot, seat, row, source)` / `CanSit` | Seat a character, the player's or an NPC, on a chair or throne through the Use order's act-out, after checking the seat, the character and the doors; `CanSit` gives the same answer and changes nothing. The AI's own sitters always win a seat. Not saved: seat again after a load. |
 
 ## Interface and input
 
@@ -181,8 +198,9 @@ All run on the host's thread: never touch the world, queue commands instead.
 | Map markers | `registration.AddMapMarkers(ctx => markers)` | Markers on the world map, with the game's marker images or a PNG/DDS of your own (64 files at most). |
 | Squad AI tab | `registration.AddSquadAiOptions(ctx => options)` | Tick buttons on the squad overview's AI tab. Your system saves the state. |
 | Building panel | `registration.AddBuildingActions(ctx => buttons)` | Buttons on a selected building's panel; keep to one or two. Check the building still exists when the command arrives. |
+| Town panel | `registration.AddTownPanelLines(ctx => lines)` | Lines under the HUD town panel's own: a label with a value, or a button that queues commands. At most four show across all mods, so keep to one. Return the same lines for an outpost every time, changing only their text. Check the outpost still exists when the command arrives. |
 | Key actions | `c.AddKeyAction(name, label, ctx => ..., defaults)` | A bindable action on the Controls page, saved in `meitou.user.json`. Escape, F6, Alt, Ctrl and Shift can't be defaults. |
-| Settings | `c.AddSettings(object)` | `[Setting]` properties on the Settings screen's Mods page. See [Writing code mods](Writing-code-mods#settings). |
+| Settings | `c.AddSettings(object)` | `[Setting]` properties on the Settings screen's Mods page. See [Writing code mods](Writing-code-mods#settings). A value your code changes itself (a window's place, an in-game slider) goes through the returned group's `Settings[i].Set(value)` or `Reset()`, which keeps it like the page's; call them on the host's thread. |
 | Debug rows | `c.AddDebugCommand(label, ctx => status, hasField)` | Rows in the F10 menu. |
 | Sounds | `world.PostSound(event, character or point)`, `world.PostInterfaceSound(event)`; the same on `ModContext` | Play any event of the loaded banks, the game's or a mod bank's. Any thread, display only. Post one-shot events. |
 
@@ -197,3 +215,7 @@ All run on the host's thread: never touch the world, queue commands instead.
 
 The `meitou ...` fields are Meitou only; the original game ignores them. Details and how to enter them in the construction set are in
 [`docs/modding.md`](https://github.com/VlcekM/MeitouClient/blob/master/docs/modding.md#registration-surface).
+
+A data mod that reshapes the whole game (a conversion) edits the records the engine finds by id or by name in place, rather than removing or
+renaming them: [Fixed record ids](https://github.com/VlcekM/MeitouClient/blob/master/docs/modding.md#fixed-record-ids) lists each one, what it
+is for, and what Meitou does without it.
