@@ -1,5 +1,3 @@
-# Environment variables and flags
-
 This page mirrors [`docs/launch-options.md`](https://github.com/VlcekM/MeitouClient/blob/master/docs/launch-options.md), the maintained list; paths are relative to the repository root.
 
 Every command-line option and environment variable read by the project's executables. The parsing code named in each section is the authority; help text was cross-checked against it (gaps are listed under "Unclear").
