@@ -1,5 +1,3 @@
-# Code mod hooks
-
 Every place a code mod plugs into the game besides Harmony, grouped by what you want to do. Start with
 [Writing code mods](Writing-code-mods) for the project, manifest and loading; this page is the catalog. The full contract of each hook, with
 every edge case, is in [`docs/modding.md` "Registration surface"](https://github.com/VlcekM/MeitouClient/blob/master/docs/modding.md#registration-surface).
