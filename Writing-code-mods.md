@@ -2,7 +2,7 @@
 
 Meitou runs ordinary Kenshi mods (`.mod` data, textures, meshes) unchanged. A **code mod** adds C# code on top: new simulation systems,
 dialogue conditions and effects, combat hit callbacks, equipment slots, save data, interface pieces, settings, debug commands, and [Harmony](https://harmony.pardeike.net/) patches on
-the game's own code. This page is the practical guide. The engine-side contract and its evidence are in
+the game's own code. This page is the practical guide; every hook is listed in [Code mod hooks](Code-mod-hooks). The engine-side contract and its evidence are in
 [`docs/modding.md`](https://github.com/VlcekM/MeitouClient/blob/master/docs/modding.md).
 
 Code-mod API version: **2** (builds after `v0.16.1-nightly.20261107`; that nightly and older run API 1 only). API 1 mods still load.
