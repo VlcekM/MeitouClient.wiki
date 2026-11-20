@@ -1,9 +1,11 @@
 Meitou runs ordinary Kenshi mods (`.mod` data, textures, meshes) unchanged. A **code mod** adds C# code on top: new simulation systems,
 dialogue conditions and effects, combat hit callbacks, equipment slots, save data, interface pieces, settings, debug commands, and [Harmony](https://harmony.pardeike.net/) patches on
-the game's own code. This page is the practical guide; every hook is listed in [Code mod hooks](Code-mod-hooks). The engine-side contract and its evidence are in
+the game's own code. This page is the practical guide; every hook is listed in [Code mod hooks](Code-mod-hooks), and making characters act (goals, jobs,
+orders) is in [AI goals and orders](AI-goals-and-orders). The engine-side contract and its evidence are in
 [`docs/modding.md`](https://github.com/VlcekM/MeitouClient/blob/master/docs/modding.md).
 
-Code-mod API version: **2** (builds after `v0.16.1-nightly.20261107`; that nightly and older run API 1 only). API 1 mods still load.
+Code-mod API version: **3**, which adds the [AI goals and orders](AI-goals-and-orders) surface. Older builds run API 2, and
+`v0.16.1-nightly.20261107` and older API 1 only. API 1 and 2 mods still load; see [Moving from API 1 or 2](AI-goals-and-orders#moving-from-api-1-or-2).
 BepInEx is not supported; for RE_Kenshi plugins see [RE_Kenshi compatibility](RE_Kenshi-compatibility).
 
 ## A code mod in five minutes
@@ -66,7 +68,7 @@ BepInEx is not supported; for RE_Kenshi plugins see [RE_Kenshi compatibility](RE
    {
      "id": "mymod",
      "version": "1.0.0",
-     "apiVersion": 2,
+     "apiVersion": 3,
      "assemblies": ["MyMod.dll"],
      "entry": "MyMod.MyMod"
    }
@@ -80,7 +82,7 @@ BepInEx is not supported; for RE_Kenshi plugins see [RE_Kenshi compatibility](RE
 | --- | --- |
 | `id` | Your mod's identity: letters, digits, `.`, `_`, `-`, at most 64 characters. It keys your save data, your Harmony instance and your log lines. Never change it once players have saves. |
 | `version` | Optional. Your mod's [SemVer](https://semver.org/) version (`1.2.0`). Other mods' version ranges check it. |
-| `apiVersion` | The code-mod API you built for: 1 or 2. A number the game doesn't run refuses the mod with a message. |
+| `apiVersion` | The code-mod API you built for: 1, 2 or 3. A number the game doesn't run refuses the mod with a message. A mod using [AI goals and orders](AI-goals-and-orders) declares 3, so a game without that surface refuses it. |
 | `assemblies` | Your DLL file names in the mod folder, loaded in order. Don't list the game's DLLs. |
 | `entry` | The full name of your `IMod` class. It needs a public parameterless constructor. |
 | `dependencies` | Optional, API 2. Code mods yours builds on, by their `id`. See [Depending on another mod](#depending-on-another-mod). |
@@ -334,6 +336,11 @@ The reasons a mod is refused, as `log.txt` and the game show them:
 | X.dll comes from one of its dependencies | Remove the framework's DLL from `assemblies`. |
 | entry type ... | Check `entry`: full name, implements `IMod`, public parameterless constructor. |
 | failed to start | `Initialize` threw; the stack trace is in `log.txt`. |
+
+A mod that loads but uses a member the game removed (for example a hook API 3 replaced) is not refused as a whole: the part that binds the
+member is stopped, the game goes on, and the player sees one notice for the session, `Mod <mod> was built for another version of the game and
+needs an update; it is stopped and the rest of the game goes on.` Rebuild it against the current Meitou
+([Moving from API 1 or 2](AI-goals-and-orders#moving-from-api-1-or-2)).
 
 ## Trust and safety
 

@@ -136,27 +136,28 @@ serial step. See [Writing code mods](Writing-code-mods#dialogue-conditions-and-e
 
 ## AI and behaviour
 
-### The player's characters
+Every character, the player's and NPCs alike, chooses what to do through one chooser: orders first, then jobs and goals by tier and score,
+then a default task. A mod adds a goal, a job or an order; [AI goals and orders](AI-goals-and-orders) teaches all three with a worked example.
+API 3; for the hooks this replaced see [Moving from API 1 or 2](AI-goals-and-orders#moving-from-api-1-or-2).
 
-- **Decision sources:** implement `IDecisionOwner` on your system; in `RegisterSources(DecisionSystem d)` call `d.Register(source)`. An
-  `IDecisionSource` has a `Step` (1 orders, 2 commitment, 3 urgent jobs, 4 goals, 5 jobs, 6 fallback), a `Key` within the step, `CanRun` and
-  `Desire` (pure reads) and `Start`. To act before a character idles, use step 6 with a key below `2000 + TaskType.Idle`. Every player
-  character is asked, so check it is one of yours.
+### Goals, jobs and orders
+
+- **Goals** (the chooser decides when): `c.AddGoalType(type, name)` claims a number (1000 up); list an AI_TASK with that `enum` in your
+  AI_PACKAGE role lists or `AI Goals` data; implement `IChooserOwner` on your system and call `chooser.Goal(type, goal)` in
+  `Register(ChooserRegistry chooser)`. `IModGoal.Desire(in ModGoalAsk)` runs on several threads at once (a pure, deterministic read of the ask);
+  `Start(World, in ModGoalStart)` runs one character at a time, starts your act-out with a row of your own and `TaskSource.Goal`, and returns
+  true; `End(world, slot, id, type, ModGoalEnd why)` tells you the goal let the character go. End it yourself with
+  `ModGoals.Done(world, slot, type)`; `ModGoals.Holds` says whether it still holds. Not saved.
 - **Mod jobs:** `c.AddJobType(type, name)` claims a job number (1000 up); put jobs in `CharacterCold.Jobs` and run them from an `IJobSource`
-  (`RegisterJob(type, source)`). Saved in the job list; dropped at a load when no mod registers the type.
-
-### NPCs
-
-- **NPC goals** (the chooser decides): `c.AddGoalType(type, name)`, list an AI_TASK with that `enum` in your AI_PACKAGE data, implement
-  `INpcGoalOwner` and `Register(type, goal)`. `INpcGoal.Desire` runs in the parallel think (cheap, pure, deterministic); `Start` runs serially,
-  sets `Engaged = true`, starts a task of your own row with `TaskSource.Goal` and returns true. When done: stop the task, clear `Engaged`, set
-  `cold.Ai.Replan`. Nothing is saved: release your characters in `IWorldReady`.
-- **Duties** (you decide when): find who has your goal with `AiSystem.WeighsGoal(world, slot, type)` or `PopulationSystem.GoalDuty`, take
-  members the AI holds (`AiSystem.Holds`), walk them with `TaskStart.Walk(..., row, TaskSource.Goal)`.
-- **Driving characters:** `CharacterCold.Engaged` keeps the AI off a character. It is shared and ownerless: engage only one the AI holds now,
-  clear only what you set, and take characters back after a load. Drive them with `TaskStart.Walk`, `CharacterOrders.Sneak`,
-  `LockSystem.Picking.Step`, `CrimeSystem.Pickpocket`, `CarrySystem.BeginPickUp` / `BeginPutDown`, `ArrestSystem.TakeOver`,
-  `AggroSystem.Spotted` / `Unseen`.
+  you register with `chooser.Jobs(type, source)`. Run for any character with a job list. Saved in the job list; dropped at a load when no mod
+  registers the type.
+- **Orders:** `world.GiveOrder(actor, row, target, site, point, queued)` gives a player character or an NPC an order through the player's
+  order queue, from a serial step. A move is `TaskType.MoveCusOrdered` to `point`.
+- **Who has your goal:** `AiSystem.WeighsGoal(world, slot, type)`, or per squad `PopulationSystem.GoalDuty(world, squad, role, type)`, from a
+  serial step.
+- **Act-outs:** a goal's act-out drives its character with `TaskStart.Walk`, `CharacterOrders.Sneak`, `LockSystem.Picking.Step`,
+  `CrimeSystem.Pickpocket`, `CarrySystem.BeginPickUp` / `BeginPutDown`, `ArrestSystem.TakeOver`, `AggroSystem.Spotted` / `Unseen`,
+  `ProductionSystem.SitOn`.
 
 ### Shared plumbing
 
@@ -181,7 +182,7 @@ your mod gives the squad back to the player, with a notice, so removing the mod 
 | `PopulationSystem.SpawnPlatoon` | Add an NPC platoon of a SQUAD_TEMPLATE near a point; find it again after a load by `Platoon.ModTag`. |
 | `PopulationSystem.SpawnIntoPlayerSquad` / `JoinPlayerSquad` | Make a new character in a player squad, or move an NPC into one. |
 | `PopulationSystem.RequestCampaign` | Queue a FACTION_CAMPAIGN against a town, as dialogue does. |
-| `PopulationSystem.HoldPlatoon` / `SendPlatoon` | Stop a roaming platoon and send it somewhere. Not saved: hold again after a load. |
+| `PopulationSystem.HoldPlatoon` / `SendPlatoon` | Off screen only: stop a roaming platoon's stand-in and send it toward a point or a character. Once loaded, its members run their package: steer them with orders, a goal or a package change ([platoons off screen](AI-goals-and-orders#platoons-off-screen)). Not saved: hold again after a load. |
 | `VisitTown` command | Send a wandering trader to a player town for N hours. |
 | `BedSystem.PlayerBedRent` | Make NPCs pay to sleep in the player's beds. |
 | `Squad.ModTags[c.Id]`, `PlayerTown.ModTags[c.Id]` | Your saved tag on a player squad or outpost (their ids change at every load). |
