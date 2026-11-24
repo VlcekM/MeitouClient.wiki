@@ -133,6 +133,23 @@ From your serial steps (`Inputs`, `SlowWorld`, `IWorldReady`, a task handler), n
 - `ModGoals.Done(World world, int slot, TaskType type)`: the act-out is over by your rule. The goal lets the character go, a task still the
   act-out's stops, and the character chooses again at its next think. No `End` comes. Nothing happens when the goal does not hold the character.
 
+#### Filtering any goal's desire
+
+`chooser.DesireFilter(IGoalDesireFilter filter)`, also in `Register`, filters the desires the chooser weighs for every character and every
+task type, the game's own and other mods': keep a faction out of beds, or pass over a job. `Desire(World world, in
+GoalDesireAsk ask)` gets the tick, the character, the type, the `GoalDesireKind` and the desire, and returns the desire to use:
+
+| `GoalDesireKind` | What is asked |
+| --- | --- |
+| `Goal` | A list goal as the goal scorer weighs it, before the list's weight, crowding and continuity. A bed goal that found no bed is not asked. |
+| `PlanStep` | A row on the way of a plan (getting out of bed once healed); 0 or below is a dead end. |
+| `Order` | The order queue's front (0 or below drops it) and the second list. |
+| `Job` | A job of the list that could run, asked as 1 (`ask.Job` is its place in the list); 0 or below passes over it. |
+
+Filters run in registration order, each seeing the desire the earlier ones left, **on any thread**: quick, thread-safe, a pure read. A throw or
+an answer that is not finite keeps the desire; the filter is still asked for the rest of that tick, not from the next, and the fault enters the
+state hash. Raising a desire from 0 can pick a goal that then finds nothing to act on.
+
 #### Saves
 
 Nothing a goal holds is saved. After a load no goal holds anyone and no `End` comes for the goals held at the save; the chooser starts your goal
@@ -163,6 +180,19 @@ The chooser's job passes walk the list in order and ask your contributor about e
 | `void Stop(World world, int slot, int k)` | The task is this job's, it can no longer run, and no other job of the list can. Default: nothing. | End the task, if it does not end by itself. |
 
 A contributor that throws is dropped for that world: logged with your mod id, a notice to the player, and the fault enters the state hash.
+
+### Letting the player give the job
+
+`c.AddJobOffer(new ModJobOffer(type, buildings, caption, takers))` in `Initialize` (after `AddJobType`, one offer per type) adds `caption` at
+the end of the right-click menu of a finished building of the player's faction whose BUILDING record is in `buildings`. It shows while the
+selection holds a character `takers` allows (`ModJobTakers.People`, `Animals` or both). Choosing it gives each such selected character the job
+at that building; a character that already has a job of the type has it moved to the new building, in its place in the list.
+
+### Workplace slots
+
+Your own workers hold no operator slot at a town or outpost workplace. Before a mod job hires, check `AiSystem.WorkSlots(building)` (`building`
+a town building's `TownBuilding.Key` or an outpost machine's site id): it answers `WorkplaceSlots(Held, Max)` with `Free`, as of the last
+package pass, or null for a building that is no workplace the AI looked at. Read only, from serial steps.
 
 ## An order
 
@@ -320,13 +350,29 @@ your mod on one thread and on several and compares the state hash every tick. It
 
 - held, the platoon gets no trips and its stand-in stays where it is until `SendPlatoon` sends it toward a point or a living character (by the
   roads, stopping near the point; null stops it);
-- `HoldPlatoon` returns false for an unknown platoon, a town's own or a campaign's; `SendPlatoon` false for a platoon not held, a point that is not
-  finite or a character not alive;
-- neither is saved: find your platoon again by `Platoon.ModTag` and hold it again after a load (for example in `IWorldReady`).
+- `HoldPlatoon` returns false for an unknown platoon, a town's own, a campaign's or one a mod holds in its name; `SendPlatoon` false for a
+  platoon not held, one a mod holds in its name, a point that is not finite or a character not alive;
+- this unnamed hold is not saved: find your platoon again by its tag (`Platoon.ModTags[c.Id]`, `world.Platoons.FindByTag(c.Id, tag)`) and hold
+  it again after a load (for example in `IWorldReady`).
+
+**A hold in your mod's name** is saved: `HoldPlatoon(world, platoon, c.Id, held)` and `SendPlatoon(world, platoon, c.Id, point or character)`.
+Only your mod sends or releases it, and another mod can't take it. The hold and its goal are saved whenever the platoon is (a mod's spawn, a
+campaign's, a squad once made; a town's roaming stand-in that was never made is not saved, and the town makes a new one). A character you sent
+it after is followed again after a load if it had a lasting id (`world.LastingIds`). A load without your mod running releases the hold.
+
+**Hearing what happens:** a system implementing `IPlatoonObserver` gets `PlatoonChanged(World, in PlatoonNotice)` once a tick for platoons
+`Added`, `Removed` (with why: despawned, lost a fight, no members, by a mod), `Loaded`, `Unloaded`, and `Arrived` when a held stand-in reaches
+where your mod sent it. It may call the population's serial API from there (spawn, hold, send, despawn).
+
+**Other platoon hooks:** `population.DespawnPlatoon(world, platoon)` removes a platoon for good (not a town's own or the player's).
+`SpawnPlatoon(..., maxMembers)` caps a spawn's size. `IRemovalVeto` keeps a platoon the engine would despawn. `IOffscreenFightRule` decides
+fights between stand-ins. `PopulationSystem.Data.Roads` is the road graph stand-ins travel by. See
+[Code mod hooks](Code-mod-hooks#squads-towns-and-the-world).
 
 Once the platoon loads, its members run their package as any platoon's. In the world you steer a squad with orders (`World.GiveOrder`; a member
 whose package follows its leader follows an ordered leader), with a goal of yours in its package, or by changing its package (`ChangeAi`,
-`StartContract`).
+`StartContract`, or `SetSquadPackages` for several packages by slot). A squad of the player's faction can also follow squad AI options of its
+own (`SetSquadOptions`: sit when idle, sleep when injured, share food and the rest) in place of the player's.
 
 ## Moving from API 1 or 2
 
