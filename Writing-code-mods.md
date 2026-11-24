@@ -99,8 +99,10 @@ Comments and trailing commas are allowed.
   own; the launcher's **Arrange** button proposes an order that satisfies every dependency and shows the moves before applying them.
 - A mod whose dependency is missing, disabled, later in the list, refused, or out of its version range is refused too, with a message.
 - Every enabled code mod runs its code; enabling it is the player's consent. There is no trust list or question.
-- Each mod gets its own load context. The game's DLLs and Harmony always come from the game, even if your folder has copies. Any other
-  library you ship loads from your folder, so two mods can use different versions of it.
+- Each mod gets its own load context. The game's DLLs and Harmony always come from the game, whatever version your mod was built against
+  and even if your folder has copies, so a mod built against a newer or local build still loads; `gameVersion` is what ties it to releases.
+  A member the game lacks fails where it is used. Any other library you ship loads from your folder, so two mods can use different versions
+  of it.
 - `Initialize` runs **once**, after the game data is loaded and before any world exists, on a background thread.
 - If `Initialize` throws, your mod is left out: everything it registered is dropped and its Harmony patches are removed. The game goes on.
 
@@ -155,6 +157,7 @@ c.AddDialogueEffect(1000, act => act.World.Post("Something happened"));
 - `Matches(bool)` and `Compare(double)` apply the condition's value and `compare by` the way vanilla conditions do.
 - Conditions must only **read**: they also run for previews.
 - Effects run in a serial step as the line is said.
+- To add the player's own replies to a conversation, see `AddDialogueReplies` in [Code mod hooks](Code-mod-hooks#interface-and-input).
 - Two mods can't take the same code: the second one is refused.
 
 ### Your own record types
@@ -195,7 +198,9 @@ c.AddEquipmentSlot(new ModSlot("mymod_hands", 10, 2, 2, 300, 120));   // section
 ### Interface
 
 `c.AddUi(extension)` takes an `IUiExtension` (from `Meitou.Game.Ui`, in `MeitouClient.dll`): your own styles, controls and actions, overrides of vanilla ones, and
-contributions to HUD slots (`UiSlots`).
+contributions to HUD slots (`UiSlots`). In its `Register` you can also add controls to the game's own screens, change their widgets, add
+menu rows, panel lines, tooltip lines, dialogue replies and fallback fonts: see [Code mod hooks](Code-mod-hooks#interface-and-input).
+`c.Interface` opens the game's screens and sets the game speed and pause.
 
 ### Settings
 
@@ -211,7 +216,8 @@ group.Changed += setting => { /* copy into your system's inputs */ };
 ```
 
 Once per mod. The marked properties appear under your mod on the Settings screen's Mods page: a `bool` as a switch, numbers as sliders
-(`Min` and `Max` required, optional `Step`), an enum or a `string` with `Options` as a list. The player's values are kept between runs and
+(`Min` and `Max` required, optional `Step`), an enum or a `string` with `Options` as a list, and a `string` without `Options` as a one-line
+text box (`MaxLength`, default 256). The player's values are kept between runs and
 set before `AddSettings` returns; your initial values are the defaults. The page sets a property outside the tick, so copy what the
 simulation needs in a serial step.
 
@@ -303,14 +309,18 @@ meitou-tools mod-check "<save folder>" --mod "<your mod folder>"
 
 (`./meitou-tools` on Linux and macOS. It finds Kenshi like the game does; otherwise set `KENSHI_PATH`.)
 
-It loads the save with your mod, runs it three times and compares every tick. You get either `PASS`, or the first tick that differs and
-which system's state differs:
+It loads the save with your mod, runs it three times and compares the state right after the load and after every tick. You get either
+`PASS`, or the first tick that differs and which parts of the state and which systems differ:
 
 ```
 DIFFERS   1 against 4 threads: from tick 152
           mod mymod system 'race'
 baseline  the game alone agrees: the difference comes with the mods
 ```
+
+On a difference after a tick it runs both again to that tick and names the first step of the tick that differs, the characters that
+differ and the fields of the first one, with both runs' values. Runs that differ right after the load point at something a run leaves
+behind that the next load doesn't reset (a static field, shared game data).
 
 Use a busy save (64 characters or more), or threading mistakes can't show. Options: `--ticks n` (default 600), `--threads n` (default 4).
 
