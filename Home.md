@@ -1,8 +1,8 @@
 Welcome to the MeitouClient wiki!
 
-- [Environment variables and flags](Environment-variables-and-flags)
-- [Writing code mods](Writing-code-mods)
-- [Code mod hooks](Code-mod-hooks)
-- [AI goals and orders](AI-goals-and-orders)
-- [RE_Kenshi compatibility](RE_Kenshi-compatibility)
-- [Blender plugins](Blender-plugins)
+- [Environment variables and flags](Environment-variables-and-flags): Command-line options and environment variables for the game, viewer, tools, and launcher.
+- [Writing code mods](Writing-code-mods): Step-by-step guide to creating, packaging, and testing C# code mods.
+- [Code mod hooks](Code-mod-hooks): Full reference of engine hooks, observers, filters, and UI extensions.
+- [AI goals and orders](AI-goals-and-orders): Guide to custom character AI goals, jobs, orders, and off-screen platoons.
+- [RE_Kenshi compatibility](RE_Kenshi-compatibility): How RE_Kenshi plugins are handled and where to find Meitou ports.
+- [Blender plugins](Blender-plugins): Recommended Blender plugins for importing and exporting Kenshi assets, plus known issues.

@@ -1,29 +1,22 @@
-How a code mod makes characters do things: a goal the AI weighs, a job in a job list, an order given to a character. Start with
-[Writing code mods](Writing-code-mods) for the project and manifest; the other hooks are in [Code mod hooks](Code-mod-hooks). The full contract
-is in [`docs/modding.md` "Registration surface"](https://github.com/VlcekM/MeitouClient/blob/master/docs/modding.md#registration-surface),
-under "Chooser goals and jobs", "Mod jobs" and "Ordering characters".
+This guide explains how code mods make characters act: adding custom AI goals, adding jobs to a character's job list, and issuing direct orders. If you are new to code mods, start with [Writing code mods](Writing-code-mods); for other hooks, see [Code mod hooks](Code-mod-hooks). The full engine specification lives in [`docs/modding.md`](https://github.com/VlcekM/MeitouClient/blob/master/docs/modding.md#registration-surface) under "Chooser goals and jobs", "Mod jobs", and "Ordering characters".
 
-This surface is code-mod API 3: a mod using it sets `"apiVersion": 3` in `meitou.json`. Mods built on the hooks it replaced: see
-[Moving from API 1 or 2](#moving-from-api-1-or-2).
+These APIs require **code-mod API 3**, so set `"apiVersion": 3` in `meitou.json`. If you are updating a mod written for API 1 or 2, see [Moving from API 1 or 2](#moving-from-api-1-or-2).
 
 ## How characters choose
 
-Every character, the player's and NPCs alike, chooses what to do the way Kenshi does: its orders first, then its jobs and goals by priority tier
-and score, then a default task. A mod plugs in at three points:
+Every character (both player-controlled and NPC) decides what to do using the same Kenshi priority pipeline: direct orders first, then jobs and AI goals sorted by priority tier and desire score, and finally a fallback idle task. Mods can plug in at three points:
 
-| You want | Use | Who decides when it runs |
+| What you want | Use | Who decides when it runs |
 | --- | --- | --- |
-| Characters to want something, weighed against what else they want | **A goal** of your own type, listed in their AI data | The chooser, by your goal's desire |
-| A job your code puts in a character's job list | **A job** of your own type | The chooser's job passes, in list order |
-| A character to do something now | **An order**, as the player gives one | You |
+| Characters to want to do something, competing fairly with other AI goals | **A goal** added to their AI data | The AI chooser, based on your goal's desire score |
+| A repeating task placed in a character's job list | **A job** | The chooser's job pass, in job-list order |
+| A character to do something right now | **An order** (just like a player command) | Your code |
 
-The types used below come from `Meitou.Simulation.Ai` (`IChooserOwner`, `ChooserRegistry`, `IModGoal`, `ModGoalAsk`, `ModGoalStart`,
-`ModGoalEnd`, `ModGoals`, `IJobSource`, `DecisionCheck`, `TaskStart`, `TaskRequest`, `TaskSource`), `Meitou.Data.Gameplay.Ai` (`TaskType`),
-`Meitou.Simulation.Movement` (`SpeedMode`, `CharacterTask`) and `Meitou.Simulation.Player` (`OrderCheck`, `OrderVerdict`).
+The types used in this guide come from `Meitou.Simulation.Ai` (`IChooserOwner`, `ChooserRegistry`, `IModGoal`, `ModGoalAsk`, `ModGoalStart`, `ModGoalEnd`, `ModGoals`, `IJobSource`, `DecisionCheck`, `TaskStart`, `TaskRequest`, `TaskSource`), `Meitou.Data.Gameplay.Ai` (`TaskType`), `Meitou.Simulation.Movement` (`SpeedMode`, `CharacterTask`), and `Meitou.Simulation.Player` (`OrderCheck`, `OrderVerdict`).
 
 ## A goal
 
-### 1. Claim the type
+### 1. Claim a task type ID
 
 ```csharp
 public const TaskType Gather = (TaskType)1000;
@@ -31,25 +24,20 @@ public const TaskType Gather = (TaskType)1000;
 public void Initialize(ModContext c) => c.AddGoalType(Gather, "Gathering");
 ```
 
-`AddGoalType(TaskType type, string name)` claims a task type number from 1000 up. One mod owns a number, whether it claims it as a goal type or a
-job type; a mod may claim one number as both. `name` names the goal in log lines and notices.
+`AddGoalType(TaskType type, string name)` claims a task ID from 1000 upward. Only one mod can own a given ID (across both goals and jobs), though the same mod may register one ID as both a goal and a job. `name` is used in logs and notices.
 
-### 2. Put it where characters weigh it
+### 2. Add the goal to character AI data
 
-This part is data, in your `.mod` (or edited in from code in the [data phase](Code-mod-hooks#data-phase)): an AI_TASK record whose `enum` is
-your number, with a `classification` (its tier: TP_URGENT, TP_NON_URGENT or TP_FLUFF) and a `targeting`, listed where characters read goals:
+In your `.mod` file (or programmatically during the [data phase](Code-mod-hooks#data-phase)), create an `AI_TASK` record with `enum` set to your claimed number, a `classification` (`TP_URGENT`, `TP_NON_URGENT`, or `TP_FLUFF`), and a `targeting` mode. Then add it to any goal list characters read:
 
-- an NPC: the role lists of the AI_PACKAGE its squad runs (`Leader AI Goals`, `Squad AI Goals`, `Squad2 AI Goals`), the `Slave AI Goals` of the
-  squad it obeys, its race's `AI Goals`, and its faction's `AI Goals` while its squad runs no AI contract;
-- a player character: its faction's `AI Goals` (an animal also its race's), and the package roles of its squad when the squad is autonomous
-  (`SetSquadAutonomy`, see [Code mod hooks](Code-mod-hooks#squads-towns-and-the-world)).
+- **NPCs:** the role lists of their squad's `AI_PACKAGE` (`Leader AI Goals`, `Squad AI Goals`, `Squad2 AI Goals`), `Slave AI Goals` of the squad they obey, their race's `AI Goals`, or their faction's `AI Goals` when their squad has no AI contract.
+- **Player characters:** their faction's `AI Goals` (plus race `AI Goals` for animals), and their squad's `AI_PACKAGE` roles when the squad is autonomous (`SetSquadAutonomy`, see [Code mod hooks](Code-mod-hooks#squads-towns-and-the-world)).
 
-The entry's hours and weight count as for any goal in that list. The HUD's Goal line shows the AI_TASK record's name while your goal holds a
-character. Without your code mod the goal still loads and is never chosen.
+The entry's active hours and weight work just like vanilla goals. While your goal is running, the HUD's Goal line displays the `AI_TASK` record's name. If your code mod is later disabled, the data record still loads cleanly and is simply never picked.
 
-### 3. Register it
+### 3. Register the goal with the chooser
 
-A system of yours implements `IChooserOwner`:
+Implement `IChooserOwner` on one of your tick systems:
 
 ```csharp
 public sealed class GatherSystem : ITickSystem, IChooserOwner
@@ -58,9 +46,7 @@ public sealed class GatherSystem : ITickSystem, IChooserOwner
 }
 ```
 
-`Register(ChooserRegistry chooser)` is called once for every world, as it is made. `chooser.Goal(TaskType type, IModGoal goal)` registers the goal
-for a type your mod claimed. A type you did not claim, another mod's, one registered twice, or a call outside `Register` throws; a throw drops
-everything that system registered and stops the system, with a notice.
+`Register` runs once per world when the world is created. Call `chooser.Goal(type, goal)` only for types your mod claimed. Registering an unclaimed type, another mod's type, registering the same type twice, or calling `Goal` outside `Register` throws an exception, which drops that system's registrations and stops the system with a notice.
 
 ### 4. Implement `IModGoal`
 
@@ -75,85 +61,74 @@ public interface IModGoal
 
 #### `Desire`
 
-How much the character wants the goal now. 0 or below: not wanted. It is the whole desire: the chooser weighs it by the list entry's tier, hours and
-weight, with a bonus (x1.25) while the goal already holds the character.
+Returns how strongly the character wants to run this goal right now (`0` or less means "don't run"). The chooser multiplies your return value by the list entry's tier, hours, and weight, and applies a 1.25x continuity bonus if the character is already running this goal.
 
-`Desire` is **called on several threads at once**, for many characters. It must be a pure read, quick and deterministic. Answer from the ask and
-from your own state that only your serial steps change; never change anything here. Work a costly answer out in your serial step and keep it in your
-hashed state (`IStateHashed`).
+**Threading:** `Desire` runs **concurrently across multiple threads** for many characters at once. It must be fast, deterministic, and strictly read-only. Only read from `ask` and from private state updated exclusively in serial phases. Never mutate anything here. If computing a desire is expensive, precompute the data in a serial phase and include it in your hashed state (`IStateHashed`).
 
-`ModGoalAsk` is a read-only `ref struct`: it lives for the one call and cannot be kept or captured. It offers:
+`ModGoalAsk` is a read-only `ref struct` (valid only for the single call; cannot be stored or captured):
 
-| Member | What it is |
+| Member | Description |
 | --- | --- |
-| `Slot`, `Id`, `Type`, `Targeting` | The asker's slot and id, the goal type, the AI_TASK record's `targeting`. |
-| `Self` | The asker's own state in the tick being computed (`ref readonly CharacterHot`: position, task, alive). |
-| `Faction`, `Role`, `PlayerSide`, `IsAnimal` | Its faction, the role list it takes in its squad, whether it is of the player's faction, whether it is an animal. |
-| `Carrying`, `InCombat`, `Orders`, `RunningRow` | What it carries (`CharacterId.None`: nothing), whether it fights, its standing orders, the row of its task. |
-| `Running` | Whether this goal holds the asker now. |
-| `TryPrevious(who, out state)`, `FactionOf(who)` | Another character's state as of the last finished tick (false when it was not in the world); its faction (-1: not in the world). |
-| `SquadId`, `Leader`, `MemberCount`, `Member(k)`, `Town`, `Package` | Its squad: id, leader, members, the placed town its package runs in (-1: none), the AI_PACKAGE string id it runs (null: none). |
-| `Relation(a, b)`, `IsHostile(a, b)` | Faction relations (-100 to 100) and hostility. |
-| `Tick`, `Hour`, `GameHours`, `Seed` | The tick, the game hour (0 to 23), game hours since the world began, the world seed for `Rng.Hash`. |
-| `Record(stringId)` | A merged game data record (null: none). Read it only. |
+| `Slot`, `Id`, `Type`, `Targeting` | The character's slot and ID, the goal type, and the `AI_TASK` record's `targeting` value. |
+| `Self` | The character's current tick state (`ref readonly CharacterHot`: position, task, alive). |
+| `Faction`, `Role`, `PlayerSide`, `IsAnimal` | Faction index, squad role list, whether it belongs to the player's faction, and whether it's an animal. |
+| `Carrying`, `InCombat`, `Orders`, `RunningRow` | Who it is carrying (`CharacterId.None` if none), whether it is in combat, its standing orders, and its active task row. |
+| `Running` | `true` if this goal currently owns the character. |
+| `TryPrevious(who, out state)`, `FactionOf(who)` | Another character's state from the previous completed tick (`false` if not in the world), and its faction (`-1` if not in the world). |
+| `SquadId`, `Leader`, `MemberCount`, `Member(k)`, `Town`, `Package` | Squad ID, leader, members, placed town ID where its package runs (`-1` if none), and active `AI_PACKAGE` string ID (`null` if none). |
+| `Relation(a, b)`, `IsHostile(a, b)` | Faction relation (`-100` to `100`) and hostility check. |
+| `Tick`, `Hour`, `GameHours`, `Seed` | Current simulation tick, hour of day (`0` to `23`), total elapsed game hours, and world seed (for `Rng.Hash`). |
+| `Record(stringId)` | Looks up a merged FCS data record (`null` if missing). Read-only. |
 
 #### `Start`
 
-The goal won. `Start` is **called one character at a time, in a fixed order**, in the tick the goal wins or the next, while the chooser still holds
-the character for it. Until then the character stands idle. `ModGoalStart` gives `Slot`, `Id`, `Squad`, `Type` and `Targeting`.
+Called serially, one character at a time in a deterministic order, on the tick your goal wins (or the next tick) while the chooser holds the character for you. `ModGoalStart` provides `Slot`, `Id`, `Squad`, `Type`, and `Targeting`.
 
-`Start` finds its own target and starts the act-out with a task row of your own (from 1000 up, a number your mod claimed; the goal's own number
-will do) and `TaskSource.Goal`: `TaskStart.Walk(world, slot, point, SpeedMode.Walk, row, TaskSource.Goal)`, or `ProductionSystem.SitOn` to seat it.
-Then it returns true: the goal holds the character, the chooser keeps weighing it with the bonus, and the AI runs the character while its task is
-the act-out. A [task handler](Code-mod-hooks#shared-plumbing) for your row, if you register one, gets the act-out's `Start` and `End`.
+Find your target and kick off the character's action using a task row you claimed (1000+, such as the goal's own type) and `TaskSource.Goal`. For example, call `TaskStart.Walk(world, slot, point, SpeedMode.Walk, row, TaskSource.Goal)` or `ProductionSystem.SitOn`.
 
-Return false when there is nothing to do: nothing starts, and the type weighs 0 for that character for four think periods.
+Return `true` if you started the action. Your goal now holds the character, gets the continuity bonus on future ticks, and stays in control while the task runs. If you registered a [task handler](Code-mod-hooks#shared-plumbing) for that row, it will receive `Start` and `End` notifications for the task.
+
+Return `false` if there is nothing to do right now. Nothing starts, and the chooser ignores this goal type for that character for the next four think periods.
 
 #### `End`
 
-The goal stopped holding the character. Called one character at a time, in a fixed order, in the tick the end is seen or the next. Drop what the
-act-out holds and leave the task alone. `End` comes once for each `Start` that returned true, with one of these reasons:
+Called serially when your goal loses control of a character (on the same tick or the next). Clean up any internal tracking you kept for that character, and leave its new task untouched. Every `Start` that returned `true` gets a matching `End` call with one of these reasons:
 
-| `ModGoalEnd` | When you see it |
+| `ModGoalEnd` | Cause |
 | --- | --- |
-| `Displaced` | Another goal won the chooser, or a job for a player character. The game stops a task that is still the act-out's (a walk stands still). A fight the chooser picks (Self preservation, a combat goal) ends your goal this way. |
-| `Order` | An order's task starts on the character, or it changes faction (a recruit). |
-| `Replanned` | A knock-out, death or pick-up, an order on its body, a new mind, or the goal's hours are over. |
-| `Taken` | It flees, fights or is caged, or a task another system started replaced the act-out. A fight another system starts first ends your goal this way. |
-| `Gone` | It left the world. |
+| `Displaced` | Another goal (or a player job) outscored your goal. Any task still belonging to your goal is stopped automatically. Combat goals chosen by the chooser (like Self Preservation) end your goal with this reason. |
+| `Order` | A direct order started on the character, or the character changed factions (e.g. recruited). |
+| `Replanned` | The character was knocked out, died, was picked up, received a body order, got a new AI mind, or the goal's scheduled hours ended. |
+| `Taken` | The character fled, entered combat via another system, was caged, or had its task replaced by another system. |
+| `Gone` | The character left the world. |
 
-`End` is not called after `ModGoals.Done`, nor for a goal that was dropped after a fault, nor at a load.
+`End` is **not** called when you finish the goal yourself with `ModGoals.Done`, when a goal is dropped after throwing an error, or when loading a save.
 
 #### `ModGoals.Holds` and `ModGoals.Done`
 
-From your serial steps (`Inputs`, `SlowWorld`, `IWorldReady`, a task handler), never from `Desire` or a parallel phase, where both throw:
+Call these only from serial phases (`Inputs`, `SlowWorld`, `IWorldReady`, or a task handler). Calling them from `Desire` or any parallel phase throws an exception.
 
-- `ModGoals.Holds(World world, int slot, TaskType type)`: whether your goal holds the character and its act-out may go on. Check it before you
-  move an act-out on; it turns false once the goal ends or is dropped.
-- `ModGoals.Done(World world, int slot, TaskType type)`: the act-out is over by your rule. The goal lets the character go, a task still the
-  act-out's stops, and the character chooses again at its next think. No `End` comes. Nothing happens when the goal does not hold the character.
+- `ModGoals.Holds(World world, int slot, TaskType type)`: returns `true` if your goal still controls the character. Always check this before advancing multi-step goal logic.
+- `ModGoals.Done(World world, int slot, TaskType type)`: tells the chooser your goal is finished. Stops any remaining task owned by the goal and lets the character pick a new goal on its next think pass. Does not call `End`, and does nothing if your goal no longer holds the character.
 
 #### Filtering any goal's desire
 
-`chooser.DesireFilter(IGoalDesireFilter filter)`, also in `Register`, filters the desires the chooser weighs for every character and every
-task type, the game's own and other mods': keep a faction out of beds, or pass over a job. `Desire(World world, in
-GoalDesireAsk ask)` gets the tick, the character, the type, the `GoalDesireKind` and the desire, and returns the desire to use:
+In `Register`, you can also call `chooser.DesireFilter(IGoalDesireFilter filter)` to adjust desire scores for **every** character and **every** task type (both vanilla and modded) - for example, to stop a faction from using beds or skip certain jobs.
 
-| `GoalDesireKind` | What is asked |
+`Desire(World world, in GoalDesireAsk ask)` receives the tick, character, task type, `GoalDesireKind`, and current desire score, and returns the adjusted desire:
+
+| `GoalDesireKind` | What is being scored |
 | --- | --- |
-| `Goal` | A list goal as the goal scorer weighs it, before the list's weight, crowding and continuity. A bed goal that found no bed is not asked. |
-| `PlanStep` | A row on the way of a plan (getting out of bed once healed); 0 or below is a dead end. |
-| `Order` | The order queue's front (0 or below drops it) and the second list. |
-| `Job` | A job of the list that could run, asked as 1 (`ask.Job` is its place in the list); 0 or below passes over it. |
+| `Goal` | A goal from a character's AI list before list weight, crowding, and continuity are applied. Bed goals that found no available bed are skipped. |
+| `PlanStep` | A step inside a multi-step plan (like getting out of bed once healed). Returning `0` or less aborts that path. |
+| `Order` | The front of the order queue (returning `0` or less drops it) and the secondary order list. |
+| `Job` | An eligible job from the character's job list, passed in with desire `1` (`ask.Job` is its list index). Returning `0` or less skips the job. |
 
-Filters run in registration order, each seeing the desire the earlier ones left, **on any thread**: quick, thread-safe, a pure read. A throw or
-an answer that is not finite keeps the desire; the filter is still asked for the rest of that tick, not from the next, and the fault enters the
-state hash. Raising a desire from 0 can pick a goal that then finds nothing to act on.
+Filters run in registration order, passing each result to the next filter, and **run on any thread**. Keep them fast, thread-safe, and read-only. If a filter throws or returns a non-finite number (NaN/Infinity), the engine keeps the prior score, stops calling the filter starting on the next tick, and logs the fault into the state hash. Note that raising a desire from `0` can cause the chooser to pick a goal that has no valid target when it tries to start.
 
 #### Saves
 
-Nothing a goal holds is saved. After a load no goal holds anyone and no `End` comes for the goals held at the save; the chooser starts your goal
-again when it wins. If you saved your act-outs in `IModSaveData`, find them by `ModGoals.Holds` being false and clear them.
+Active goal ownership is not saved. When a save loads, no mod goals hold any characters and no `End` callbacks fire; the chooser will simply pick and `Start` your goal again when appropriate. If you persist your own goal state in `IModSaveData`, check `ModGoals.Holds` after loading and clear stale entries.
 
 ## A job
 
@@ -162,37 +137,33 @@ c.AddJobType(Sweep, "Sweeping");                 // in Initialize
 chooser.Jobs(GatherMod.Sweep, new SweepJobs());  // in IChooserOwner.Register
 ```
 
-`AddJobType(TaskType type, string name)` claims a number from 1000 up, under the same one-owner rule as goal types. The jobs panel names the job
-`name`. `chooser.Jobs(TaskType type, IJobSource jobs)` registers the contributor of that job type.
+`AddJobType(TaskType type, string name)` claims a task ID (1000+) under the same single-owner rule as goals. `name` is shown in the player's Jobs panel. Register its `IJobSource` handler with `chooser.Jobs(type, source)`.
 
-Put such jobs in a character's job list from a serial step: `cold.Jobs.Add(new PermaJob(type, siteId))` (`Meitou.Simulation.Production`; the
-list is first-is-highest). Jobs run for any character with a job list, the player's or an NPC, and only while its jobs switch is on. A save keeps a
-mod job in its place in the list; a load puts it back while a mod registers the type, and drops it otherwise. Taking a job off the list does not
-stop a task you already started from it, so check that the job is still listed.
+To assign the job from a serial phase, add a `PermaJob` (from `Meitou.Simulation.Production`) to the character's job list (ordered highest priority first):
+`cold.Jobs.Add(new PermaJob(type, siteId))`
 
-The chooser's job passes walk the list in order and ask your contributor about each job of your type (`k` is its place in the list):
+Jobs run for any character (player or NPC) that has a job list and has the Jobs toggle turned on. Mod jobs are saved in the character's job list; on reload, they are restored if a mod registers that type, or dropped cleanly otherwise. Removing a job from the list does not automatically cancel an in-progress task you started, so check whether the job is still present if you need to stop early.
 
-| `IJobSource` member | Called | What to do |
+On each job pass, the chooser walks the list in order and calls your `IJobSource` (`k` is the job's index in `cold.Jobs`):
+
+| `IJobSource` method | When it runs | What it should do |
 | --- | --- | --- |
-| `DecisionCheck CanRun(World world, int slot, int k)` | One character at a time, in a fixed order; at most once per character per tick before the choice, and again right before `Start`. | A read of the world: `DecisionCheck.Run` (it can run), `DecisionCheck.Runs` (the character's task is this job's already), or `DecisionCheck.No(why)` (`why` null: nothing to show). |
-| `void Start(World world, int slot, int k)` | After `CanRun` said it can, in the tick the job wins or the next. | Start the task with a row of yours, through `TaskStart` (the example below). |
-| `bool Urgent(World world, int slot, int k)` | As `CanRun`. Default: false. | True: weighed before the urgent tier's goals. |
-| `void Stop(World world, int slot, int k)` | The task is this job's, it can no longer run, and no other job of the list can. Default: nothing. | End the task, if it does not end by itself. |
+| `DecisionCheck CanRun(World world, int slot, int k)` | Serially in deterministic order; at most once per character per tick before choosing, and again right before `Start`. | Read-only check returning `DecisionCheck.Run` (ready to start), `DecisionCheck.Runs` (already running this job's task), or `DecisionCheck.No(why)` (cannot run; pass `null` if no reason text is needed). |
+| `void Start(World world, int slot, int k)` | After `CanRun` returns `Run`, on the winning tick or the next. | Start the character's task using `TaskStart` with your claimed row (see the example below). |
+| `bool Urgent(World world, int slot, int k)` | Same timing as `CanRun` (defaults to `false`). | Return `true` to evaluate this job ahead of `TP_URGENT` goals. |
+| `void Stop(World world, int slot, int k)` | When the character is running this job's task, it can no longer run, and no other job in the list can take over (defaults to no-op). | Cancel the task if it won't end on its own. |
 
-A contributor that throws is dropped for that world: logged with your mod id, a notice to the player, and the fault enters the state hash.
+If an `IJobSource` throws an exception, it is disabled for that world, logged with your mod ID, shown to the player as a notice, and recorded in the state hash.
 
 ### Letting the player give the job
 
-`c.AddJobOffer(new ModJobOffer(type, buildings, caption, takers))` in `Initialize` (after `AddJobType`, one offer per type) adds `caption` at
-the end of the right-click menu of a finished building of the player's faction whose BUILDING record is in `buildings`. It shows while the
-selection holds a character `takers` allows (`ModJobTakers.People`, `Animals` or both). Choosing it gives each such selected character the job
-at that building; a character that already has a job of the type has it moved to the new building, in its place in the list.
+Call `c.AddJobOffer(new ModJobOffer(type, buildings, caption, takers))` in `Initialize` (after `AddJobType`, one offer per job type). This adds `caption` to the bottom of the right-click menu on any completed player-faction building matching one of the `BUILDING` records in `buildings`, whenever the current selection includes an allowed character (`ModJobTakers.People`, `Animals`, or both).
+
+Clicking the option assigns the job at that building to each eligible selected character. If a character already has a job of that type, it updates to the new building while keeping its spot in the job list.
 
 ### Workplace slots
 
-Your own workers hold no operator slot at a town or outpost workplace. Before a mod job hires, check `AiSystem.WorkSlots(building)` (`building`
-a town building's `TownBuilding.Key` or an outpost machine's site id): it answers `WorkplaceSlots(Held, Max)` with `Free`, as of the last
-package pass, or null for a building that is no workplace the AI looked at. Read only, from serial steps.
+Mod-assigned workers don't claim vanilla operator slots at town or outpost workplaces. Before hiring a character for a workplace job, check `AiSystem.WorkSlots(building)` (pass a town building's `TownBuilding.Key` or an outpost machine's site ID). It returns `WorkplaceSlots(Held, Max)` with a `Free` count as of the last package pass, or `null` if the AI doesn't treat that building as a workplace. Read-only, serial phases only.
 
 ## An order
 
@@ -205,31 +176,26 @@ public OrderCheck GiveOrder(CharacterId actor, TaskType row, CharacterId? target
     bool queued = false)
 ```
 
-`GiveOrder` gives a player character or an NPC an order through the same queue the player's orders use, with the parts the right-click menu's
-verbs give. It is the same path as a player's command.
+`GiveOrder` sends a direct order to a player character or NPC through the exact same order queue used by player right-click commands.
 
 | Parameter | Meaning |
 | --- | --- |
-| `actor` | The character, the player's or an NPC. |
-| `row` | The order's row, one the game owns as an order (move, attack, pick up and the other verbs). A mod's own row is not one. `TaskType.MoveCusOrdered` to `point` is the player's move command for that one character. |
-| `target` | The character or body the verb names (null: none). |
-| `site` | The building or fixture id the verb names (null: none). |
-| `point` | The point the verb names. |
-| `queued` | Add after the queued orders, as Shift does. False replaces the queue. |
+| `actor` | Target character (player or NPC). |
+| `row` | A built-in order task type (move, attack, pick up, etc.). Custom mod task rows cannot be passed here. Use `TaskType.MoveCusOrdered` with `point` for a standard move command. |
+| `target` | Target character or body (`null` if none). |
+| `site` | Target building or fixture ID (`null` if none). |
+| `point` | Target world position. |
+| `queued` | `true` appends to the queue (like Shift-clicking); `false` replaces the current queue. |
 
-It returns an `OrderCheck` (`Verdict`, `Why`, `CanRun`). When the order is the only one queued and the character takes orders now, that is the
-check of its start: `OrderVerdict.Run`, `Blocked` with the text the player's order would show in `Why`, or `Gone` (it left the queue). Otherwise
-`Run`: it waits queued. `Gone` too, with nothing queued, for an actor not in the world or a row the game does not own as an order.
+`GiveOrder` returns an `OrderCheck` (`Verdict`, `Why`, `CanRun`). If the order is alone in the queue and the character can accept orders immediately, `Verdict` reports the start check: `OrderVerdict.Run`, `Blocked` (with the player-facing reason in `Why`), or `Gone` (dropped from the queue). Otherwise it returns `Run` while waiting in the queue. Invalid actors or non-order task rows return `Gone` without queuing anything.
 
-An NPC starts its order only while its AI runs it (it has a squad and is not carried, out cold or dead); until then the order waits queued. The
-order's start ends a goal holding the character (`ModGoalEnd.Order`), and the AI takes the character back once its queue is empty.
+NPCs only execute orders while their AI is actively running them (they belong to a squad and aren't carried, unconscious, or dead); otherwise the order waits in the queue. Starting an order displaces any active mod goal (`ModGoalEnd.Order`), and normal AI resumes once the order queue empties.
 
-Call `GiveOrder` from your serial steps only (`Inputs`, `SlowWorld`, `IWorldReady`); it throws in a parallel phase.
+Call `GiveOrder` only from serial phases (`Inputs`, `SlowWorld`, `IWorldReady`); calling it in a parallel phase throws.
 
 ## A worked example
 
-A goal that walks characters to a spot and lets them go there, a job type with a contributor, and an order. The data mod has an AI_TASK
-`Gathering` with `enum` 1000, listed in an AI_PACKAGE role list.
+This example registers a `Gather` goal that walks characters to a point and releases them once they arrive, a `Sweep` job, and a helper that issues a direct move order. The companion `.mod` file defines an `AI_TASK` named `Gathering` with `enum` set to `1000` and adds it to an `AI_PACKAGE` role list.
 
 ```csharp
 using System.Numerics;
@@ -263,7 +229,7 @@ public sealed class GatherSystem : ITickSystem, IChooserOwner
         chooser.Jobs(GatherMod.Sweep, new SweepJobs());
     }
 
-    // Serial: the act-out is over once the character stands at the spot.
+    // Serial phase: release characters from the goal once they arrive.
     public void SlowWorld(World world)
     {
         var table = world.Characters;
@@ -274,7 +240,7 @@ public sealed class GatherSystem : ITickSystem, IChooserOwner
         }
     }
 
-    // From a serial step: the same move order the player gives.
+    // Serial phase: issue a standard move order.
     public static OrderCheck SendTo(World world, CharacterId who, Vector3 point) =>
         world.GiveOrder(who, TaskType.MoveCusOrdered, point: point);
 }
@@ -285,7 +251,7 @@ public sealed class GatherGoal : IModGoal
 
     public static bool AtSpot(Vector3 p) => Vector2.Distance(new Vector2(p.X, p.Z), Spot) < 50;
 
-    // Many threads at once: read the ask only.
+    // Runs concurrently on multiple threads: read from ask only.
     public float Desire(in ModGoalAsk ask)
     {
         if (ask.InCombat || ask.Carrying != CharacterId.None) return 0;
@@ -307,14 +273,14 @@ public sealed class SweepJobs : IJobSource
         ref var self = ref world.Characters.Next[slot];
         if (GatherGoal.AtSpot(self.Position)) return DecisionCheck.No(null);
 
-        // Its task is still this job's walk.
+        // Check if the character is already walking for this job.
         var run = world.Characters.Cold(slot)?.Running;
         if (run is { Source: TaskSource.Job, Row: GatherMod.Sweep } && run.Job == k && run.Runs((CharacterTask)self.Task)) return DecisionCheck.Runs;
 
         return DecisionCheck.Run;
     }
 
-    // A walk started as job k of the list.
+    // Start a walk tagged as job index k.
     public void Start(World world, int slot, int k)
     {
         var walk = new TaskRequest(CharacterTask.GoTo, GatherMod.Sweep, TaskSource.Job)
@@ -328,80 +294,58 @@ public sealed class SweepJobs : IJobSource
 }
 ```
 
-`meitou.json` names `"apiVersion": 3`.
+Remember to set `"apiVersion": 3` in `meitou.json`.
 
 ## Faults
 
-- A `Desire` that throws or answers a number that is not finite (NaN, infinity) at one tick is still asked by that tick's other threads, then not
-  again, and no start of it is asked from that tick on. A `Start` or `End` that throws stops the goal at once.
-- The first fault is logged with your mod id and the goal type, the player gets a notice, and the fault enters the state hash.
-- A faulted goal, and every goal of a system the world stopped, is dropped: your mod is called no more, the characters it holds are let go with no
-  `End` and no task handler (a walk on the act-out stands still), and they choose again.
-- A job contributor that throws is dropped the same way (see [A job](#a-job)).
+- If `Desire` throws or returns a non-finite number (`NaN` or infinity), other threads may still call it for the remainder of that tick, but it is disabled from the next tick onward and no new starts are attempted. If `Start` or `End` throws, the goal is stopped immediately.
+- The first fault is logged with your mod ID and goal type, displayed as a notice to the player, and recorded in the world state hash.
+- When a goal faults (or its owning system is stopped), Meitou drops it completely: your callbacks won't run again, any characters held by the goal are released without calling `End` or task handlers (stopping active walks), and they choose a new task normally.
+- Faulting `IJobSource` handlers are dropped the same way (see [A job](#a-job)).
 
-Check determinism with [`meitou-tools mod-check`](Writing-code-mods#checking-your-mod) on a busy save (64 characters or more): it runs the save with
-your mod on one thread and on several and compares the state hash every tick. It sees only hashed state, so hash what your `Desire` reads
-(`IStateHashed`). Details: [Determinism check](https://github.com/VlcekM/MeitouClient/blob/master/docs/modding.md#determinism-check).
+Always verify determinism using [`meitou-tools mod-check`](Writing-code-mods#checking-your-mod) on a busy save (64+ characters). It compares single-threaded and multi-threaded runs tick by tick using the world hash, so make sure any custom state read by `Desire` is hashed via `IStateHashed`. See [Determinism check](https://github.com/VlcekM/MeitouClient/blob/master/docs/modding.md#determinism-check) for details.
 
 ## Platoons off screen
 
-`PopulationSystem.HoldPlatoon(World world, int platoon, bool held)` and `PopulationSystem.SendPlatoon(World world, int platoon, Vector2? point)` /
-`SendPlatoon(World world, int platoon, CharacterId follow)` act only on a platoon's off-screen stand-in:
+`PopulationSystem.HoldPlatoon(World world, int platoon, bool held)` and `PopulationSystem.SendPlatoon(World world, int platoon, Vector2? point)` (or `SendPlatoon(world, platoon, CharacterId follow)`) control a platoon's **off-screen stand-in**:
 
-- held, the platoon gets no trips and its stand-in stays where it is until `SendPlatoon` sends it toward a point or a living character (by the
-  roads, stopping near the point; null stops it);
-- `HoldPlatoon` returns false for an unknown platoon, a town's own, a campaign's or one a mod holds in its name; `SendPlatoon` false for a
-  platoon not held, one a mod holds in its name, a point that is not finite or a character not alive;
-- this unnamed hold is not saved: find your platoon again by its tag (`Platoon.ModTags[c.Id]`, `world.Platoons.FindByTag(c.Id, tag)`) and hold
-  it again after a load (for example in `IWorldReady`).
+- While held, the engine stops assigning roaming trips to the platoon. Its stand-in stays put until you call `SendPlatoon` to route it along roads toward a point or a living character (pass `null` to stop it).
+- `HoldPlatoon` returns `false` for unknown platoons, town garrisons, active campaigns, or platoons already held under another mod's name. `SendPlatoon` returns `false` if the platoon isn't held, is held by another mod, or if the target point/character is invalid.
+- Unnamed holds are **not saved**. Tag your platoon (`Platoon.ModTags[c.Id]`), locate it after loading via `world.Platoons.FindByTag(c.Id, tag)`, and re-hold it in `IWorldReady`.
 
-**A hold in your mod's name** is saved: `HoldPlatoon(world, platoon, c.Id, held)` and `SendPlatoon(world, platoon, c.Id, point or character)`.
-Only your mod sends or releases it, and another mod can't take it. The hold and its goal are saved whenever the platoon is (a mod's spawn, a
-campaign's, a squad once made; a town's roaming stand-in that was never made is not saved, and the town makes a new one). A character you sent
-it after is followed again after a load if it had a lasting id (`world.LastingIds`). A load without your mod running releases the hold.
+**Named holds (saved):** pass your mod ID with `HoldPlatoon(world, platoon, c.Id, held)` and `SendPlatoon(world, platoon, c.Id, pointOrCharacter)`. Only your mod can direct or release the platoon, and no other mod can hijack it. Both the hold and its destination are saved whenever the platoon itself is saved (mod spawns, campaigns, and previously spawned squads; unvisited roaming town stand-ins aren't saved). If you sent the platoon after a character that has a lasting ID (`world.LastingIds`), it resumes following that character after a reload. Loading the save without your mod releases the hold automatically.
 
-**Hearing what happens:** a system implementing `IPlatoonObserver` gets `PlatoonChanged(World, in PlatoonNotice)` once a tick for platoons
-`Added`, `Removed` (with why: despawned, lost a fight, no members, by a mod), `Loaded`, `Unloaded`, and `Arrived` when a held stand-in reaches
-where your mod sent it. It may call the population's serial API from there (spawn, hold, send, despawn).
+**Platoon events:** implement `IPlatoonObserver` on a system to receive `PlatoonChanged(World, in PlatoonNotice)` once per tick for `Added`, `Removed` (with cause: despawned, lost a fight, no members, or removed by a mod), `Loaded`, `Unloaded`, and `Arrived` (when a held stand-in reaches your destination). You can safely call `PopulationSystem`'s serial APIs (spawn, hold, send, despawn) from this callback.
 
-**Other platoon hooks:** `population.DespawnPlatoon(world, platoon)` removes a platoon for good (not a town's own or the player's).
-`SpawnPlatoon(..., maxMembers)` caps a spawn's size. `IRemovalVeto` keeps a platoon the engine would despawn. `IOffscreenFightRule` decides
-fights between stand-ins. `PopulationSystem.Data.Roads` is the road graph stand-ins travel by. See
-[Code mod hooks](Code-mod-hooks#squads-towns-and-the-world).
+**Other platoon hooks:** `population.DespawnPlatoon(world, platoon)` permanently removes a non-town, non-player platoon; `SpawnPlatoon(..., maxMembers)` caps a squad's size; `IRemovalVeto` stops the engine from despawning a platoon; `IOffscreenFightRule` controls off-screen combat; and `PopulationSystem.Data.Roads` exposes the off-screen road graph. See [Code mod hooks](Code-mod-hooks#squads-towns-and-the-world).
 
-Once the platoon loads, its members run their package as any platoon's. In the world you steer a squad with orders (`World.GiveOrder`; a member
-whose package follows its leader follows an ordered leader), with a goal of yours in its package, or by changing its package (`ChangeAi`,
-`StartContract`, or `SetSquadPackages` for several packages by slot). A squad of the player's faction can also follow squad AI options of its
-own (`SetSquadOptions`: sit when idle, sleep when injured, share food and the rest) in place of the player's.
+Once a platoon loads on-screen, its characters run their AI packages normally. To steer a loaded squad, use direct orders (`World.GiveOrder` - followers automatically follow an ordered leader), custom goals in its package, or swap packages with `ChangeAi`, `StartContract`, or `SetSquadPackages`. Player-faction squads can also use custom squad AI flags (`SetSquadOptions`: sit when idle, sleep when injured, share food, etc.) instead of the player's global toggles.
 
 ## Moving from API 1 or 2
 
-The code-mod API is now 3. Mods built for API 1 or 2 still load unchanged. One that uses a hook API 3 removed does not crash the game: where the
-runtime first binds the removed member (at load, in a system factory, or at the first call), that part of the mod is refused or stopped, the rest
-of the game goes on, and the player sees one notice for the session:
+Meitou now runs code-mod API 3. Existing API 1 and 2 mods still load unchanged. If an older mod tries to call a hook that API 3 removed, it won't crash the game: as soon as the runtime attempts to bind the removed member (at load time, in a factory, or on first call), Meitou stops just that part, continues the game, and shows one notice for the session:
 
 ```
 Mod <mod> was built for another version of the game and needs an update; it is stopped and the rest of the game goes on.
 ```
 
-What replaces each removed hook:
+Here is how to migrate removed hooks to API 3:
 
-| Old hook | Now |
+| Old API 1/2 hook | API 3 replacement |
 | --- | --- |
-| `IDecisionOwner` with `DecisionSystem.Register(source)`, an `IDecisionSource` | A goal (`ChooserRegistry.Goal`) or an order (`World.GiveOrder`). `IDecisionSource`, `DecisionStep`, `DecisionSystem.Sources` and `JobSourceOf` are internal. |
-| `DecisionSystem.RegisterJob(type, source)` | `ChooserRegistry.Jobs(type, source)` with your own `IJobSource`. |
+| `IDecisionOwner` + `DecisionSystem.Register(source)` (`IDecisionSource`) | Use a goal (`ChooserRegistry.Goal`) or an order (`World.GiveOrder`). `IDecisionSource`, `DecisionStep`, `DecisionSystem.Sources`, and `JobSourceOf` are now internal. |
+| `DecisionSystem.RegisterJob(type, source)` | `ChooserRegistry.Jobs(type, source)` with an `IJobSource`. |
 | `INpcGoalOwner.RegisterGoals(NpcGoals)` with `Register(type, goal)` | `IChooserOwner.Register` with `ChooserRegistry.Goal(type, goal)`. |
-| `INpcGoal.Desire(world, in NpcGoalAsk)` | `IModGoal.Desire(in ModGoalAsk)`, still on several threads at once, reading through the ask. |
-| `INpcGoal.Start` setting `Engaged`, walking and returning true | `IModGoal.Start` walking and returning true; the goal holds the character. |
-| Ending by stopping the task, clearing `Engaged` and setting `Replan` | `ModGoals.Done(world, slot, type)`. |
-| Releasing characters for a fight | Nothing to do: `End(Displaced)` or `End(Taken)` is called. |
-| `CharacterCold.Engaged` to keep the AI off a character while you walk it | An order (`world.GiveOrder(id, TaskType.MoveCusOrdered, point: p)`) or a goal whose `Start` walks it; the order or the goal holds the character. |
-| Taking a package's members for a goal of your type from a serial step (duties) | Your goal in the package's role list; the chooser decides when it wins. |
-| `HoldPlatoon` to put a loaded platoon on your routine and walk its members | The hold keeps only its off-screen half (see [Platoons off screen](#platoons-off-screen)). |
+| `INpcGoal.Desire(world, in NpcGoalAsk)` | `IModGoal.Desire(in ModGoalAsk)` (still multi-threaded; read through `ask`). |
+| `INpcGoal.Start` setting `Engaged`, starting a walk, and returning `true` | `IModGoal.Start` starting the walk and returning `true`; the goal now tracks ownership automatically. |
+| Ending a goal by stopping the task, clearing `Engaged`, and setting `Replan` | `ModGoals.Done(world, slot, type)`. |
+| Manually releasing characters for combat | No longer needed; `End(Displaced)` or `End(Taken)` fires automatically. |
+| Setting `CharacterCold.Engaged` to keep AI off a character while moving it | Issue an order (`world.GiveOrder(id, TaskType.MoveCusOrdered, point: p)`) or use a goal; either holds the character automatically. |
+| Taking package members for a goal from a serial step (duties) | Add your goal to the package's role list and let the chooser pick it. |
+| `HoldPlatoon` to override a loaded platoon's routine | `HoldPlatoon` now controls off-screen stand-ins only (see [Platoons off screen](#platoons-off-screen)). |
 | `AiMind.ModGoalAsk`, `ModGoalStarted`, `ModGoalRow`, `ModGoalTick`, `ModGoalBackoff`, `AiBehaviour.Mod` | `ModGoals.Holds(world, slot, type)`. |
-| `AiMind.Engine`, `EngineGoals` (engine minds) | Gone with the engine minds; see `HoldPlatoon` above. |
-| `PopulationSystem.PendingTalk`, `AnnouncementPatience`, `FirstAidSettings.AutoReach`, `Platoon.OrderCooldown`, `AiMind.CaptiveOffers`, `LockSystem.ReleaseTimeout` | Gone, with nothing in their place. |
-| The host's `ModHost.TryTakeFactoryNotice` | `CodeModFaults.TryTakeNotice`. |
+| `AiMind.Engine`, `EngineGoals` (engine minds) | Removed along with engine minds; see `HoldPlatoon` above. |
+| `PopulationSystem.PendingTalk`, `AnnouncementPatience`, `FirstAidSettings.AutoReach`, `Platoon.OrderCooldown`, `AiMind.CaptiveOffers`, `LockSystem.ReleaseTimeout` | Removed with no replacement. |
+| `ModHost.TryTakeFactoryNotice` | `CodeModFaults.TryTakeNotice`. |
 
-Player characters now weigh a mod's goal type too, in their own lists and their autonomous squad's package. A mod that uses the new surface sets
-`"apiVersion": 3`; a game that runs only API 1 and 2 refuses it at load with a message.
+Player characters now evaluate mod goals too (via faction/race lists or autonomous squad packages). Update `meitou.json` to `"apiVersion": 3` once you use the new API so older Meitou builds refuse it cleanly with a version message.
