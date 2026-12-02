@@ -6,3 +6,4 @@ Welcome to the MeitouClient wiki!
 - [AI goals and orders](AI-goals-and-orders): Guide to custom character AI goals, jobs, orders, and off-screen platoons.
 - [RE_Kenshi compatibility](RE_Kenshi-compatibility): How RE_Kenshi plugins are handled and where to find Meitou ports.
 - [Blender plugins](Blender-plugins): Recommended Blender plugins for importing and exporting Kenshi assets, plus known issues.
+- [Editing biomes and weather regions](Editing-biomes-and-weather-regions): Browser tool and workflow for editing biome maps, blend files, and weather regions.
