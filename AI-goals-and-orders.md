@@ -197,7 +197,7 @@ public OrderCheck GiveOrder(CharacterId actor, TaskType row, OrderOptions option
 
 NPCs only execute orders while their AI is actively running them (they belong to a squad and are not carried, unconscious, or dead); otherwise the order waits in the queue. Starting an order displaces any active mod goal (`ModGoalEnd.Order`), and normal AI resumes once the order queue empties.
 
-Call `GiveOrder` only from serial phases (`Inputs`, `SlowWorld`, `IWorldReady`); calling it in a parallel phase throws. For custom squad formation moves and per-character facing targets, see `MoveOrder.Points`, `MoveOrder.Facings`, and `SquadFormationSlots` in [Code mod hooks](Code-mod-hooks#squads-towns-and-the-world).
+Call `GiveOrder` only from serial phases (`Inputs`, `SlowWorld`, `IWorldReady`); calling it in a parallel phase throws. For custom squad formation moves and per-character facing targets, see `MoveOrder.Points`, `MoveOrder.Facings`, and `SquadFormationSlots` in [Code mod hooks](Code-mod-hooks#goals-jobs-and-orders).
 
 ## A worked example
 
@@ -318,7 +318,7 @@ Always verify determinism using [`meitou-tools mod-check`](Writing-code-mods#che
 - While held, the engine stops assigning roaming trips to the platoon. Its stand-in stays put until you call `SendPlatoon` to route it along roads toward a point or a living character (pass `null` to stop it).
 - `HoldPlatoon` returns `false` for unknown platoons, town garrisons, active campaigns, or platoons already held under another mod's name. `SendPlatoon` returns `false` if the platoon is not held, is held by another mod, or if the target point/character is invalid.
 - Unnamed holds are **not saved**. Tag your platoon (`Platoon.ModTags[c.Id]`), locate it after loading via `world.Platoons.FindByTag(c.Id, tag)`, and re-hold it in `IWorldReady`.
-- **Regenerating platoons (`Platoon.Regenerate`, `Platoon.AwaitsLeave`):** read-only flags. A saved platoon from a `regenerates` template that loads with only dead members stays unloaded while its area is active so it can respawn fresh once the player leaves; check `AwaitsLeave` if a steered platoon does not load.
+- **Regenerating platoons (`Platoon.Regenerate`, `Platoon.AwaitsLeave`):** engine-managed flags (read them, never set them). A saved platoon from a `regenerates` template that loads with only dead members stays unloaded while its area is active so it can respawn fresh once the player leaves; check `AwaitsLeave` if a steered platoon does not load.
 
 **Named holds (saved):** pass your mod ID with `HoldPlatoon(world, platoon, c.Id, held)` and `SendPlatoon(world, platoon, c.Id, pointOrCharacter)`. Only your mod can direct or release the platoon, and no other mod can hijack it. Both the hold and its destination are saved whenever the platoon itself is saved (mod spawns, campaigns, and previously spawned squads; unvisited roaming town stand-ins are not saved). If you sent the platoon after a character that has a lasting ID (`world.LastingIds`), it resumes following that character after a reload. Loading the save without your mod releases the hold automatically.
 
