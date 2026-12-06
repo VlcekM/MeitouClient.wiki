@@ -7,3 +7,4 @@ Welcome to the MeitouClient wiki!
 - [RE_Kenshi compatibility](RE_Kenshi-compatibility): How RE_Kenshi plugins are handled and where to find Meitou ports.
 - [Blender plugins](Blender-plugins): Recommended Blender plugins for importing and exporting Kenshi assets, plus known issues.
 - [Editing biomes and weather regions](Editing-biomes-and-weather-regions): Browser tool and workflow for editing biome maps, blend files, and weather regions.
+- [Replacing the world map and clearing vanilla content](Replacing-the-world-map-and-clearing-vanilla-content): Standalone Windows tool for replacing the terrain heightmap and clearing vanilla buildings, roads, towns, map features, fog volumes, and road paint.
