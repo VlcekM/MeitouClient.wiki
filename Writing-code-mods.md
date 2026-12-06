@@ -1,14 +1,14 @@
-Meitou runs standard Kenshi mods (`.mod` data, textures, meshes) out of the box. A **code mod** lets you add C# logic on top: simulation systems, dialogue conditions and effects, combat callbacks, custom equipment slots, mod save data, UI extensions, settings, debug commands, and [Harmony](https://harmony.pardeike.net/) patches.
+Meitou runs standard Kenshi mods (`.mod` data, textures, meshes) out of the box. A **code mod** lets you add C# logic on top: data-phase record edits, simulation systems, dialogue conditions and effects, combat callbacks, custom equipment slots, mod save data, UI extensions, settings, debug and console commands, visual effects, terrain and map patches, and [Harmony](https://harmony.pardeike.net/) patches.
 
 This page walks through creating, packaging, and testing a code mod. For a full list of engine hooks, see [Code mod hooks](Code-mod-hooks). For making characters act via custom AI goals, jobs, and orders, see [AI goals and orders](AI-goals-and-orders). The engine-level contract is documented in [`docs/modding.md`](https://github.com/VlcekM/MeitouClient/blob/master/docs/modding.md).
 
-- **Current code-mod API version:** **3** (adds the [AI goals and orders](AI-goals-and-orders) API). Older builds support API 2, and `v0.16.1-nightly.20261107` and earlier support API 1 only. API 1 and 2 mods still load; see [Moving from API 1 or 2](AI-goals-and-orders#moving-from-api-1-or-2) if you used removed hooks.
+- **Current code-mod API version:** **6** (API 6 adds map patches, API 5 adds terrain patches, API 4 adds carriers, moving meshes, generated sounds, world objects, mod windows, and console commands, API 3 adds [AI goals and orders](AI-goals-and-orders), and API 2 adds mod dependencies and version ranges). API 1 through 5 mods still load; see [Moving from API 1 or 2](AI-goals-and-orders#moving-from-api-1-or-2) if you used removed hooks.
 - BepInEx is not supported. For RE_Kenshi plugins, see [RE_Kenshi compatibility](RE_Kenshi-compatibility).
 
 ## A code mod in five minutes
 
 1. Create a C# class library targeting `net11.0` (standard on all platforms since v0.17.4; use `net10.0` only for the legacy macOS build or v0.17.3 and older).
-2. Reference the game DLLs from your Meitou install folder with `Private="false"` so they aren't copied into your mod folder (the game provides them at runtime). You can also use the `Meitou.References` NuGet package instead of pointing to a local install (see [Code mod hooks](Code-mod-hooks)).
+2. Reference the game DLLs from your Meitou install folder with `Private="false"` so they are not copied into your mod folder (the game provides them at runtime). You can also use the `Meitou.References` NuGet package instead of pointing to a local install (see [Code mod hooks](Code-mod-hooks)); adding `<MeitouPublicized>true</MeitouPublicized>` to your project file exposes non-public game members when compiling Harmony patches.
 
    ```xml
    <Project Sdk="Microsoft.NET.Sdk">
@@ -48,7 +48,7 @@ This page walks through creating, packaging, and testing a code mod. For a full 
    }
    ```
 
-4. Place your mod inside the Kenshi `mods` folder alongside a matching `.mod` file (it can be empty if you don't need FCS data):
+4. Place your mod inside the Kenshi `mods` folder alongside a matching `.mod` file (it can be empty if you do not need FCS data):
 
    ```
    Kenshi/mods/MyMod/
@@ -63,7 +63,7 @@ This page walks through creating, packaging, and testing a code mod. For a full 
    {
      "id": "mymod",
      "version": "1.0.0",
-     "apiVersion": 3,
+     "apiVersion": 6,
      "assemblies": ["MyMod.dll"],
      "entry": "MyMod.MyMod"
    }
@@ -76,14 +76,17 @@ This page walks through creating, packaging, and testing a code mod. For a full 
 | Key | Description |
 | --- | --- |
 | `id` | Unique mod identifier: letters, digits, `.`, `_`, or `-`, up to 64 characters. Used for save data, your Harmony instance, and logs. Never change it after release, or players will lose their saved mod data. |
-| `version` | Optional. [SemVer](https://semver.org/) version string (e.g. `1.2.0`), checked by other mods' version ranges. |
-| `apiVersion` | Target code-mod API version: `1`, `2`, or `3`. If the game doesn't support it, the mod is refused with a clear message. Set this to `3` if you use [AI goals and orders](AI-goals-and-orders). |
+| `version` | Optional (API 2+). [SemVer](https://semver.org/) version string (e.g. `1.2.0`), checked by other mods' version ranges. |
+| `apiVersion` | Target code-mod API version: `1` through `6`. Set this to the lowest version that includes the hooks your mod uses (`3` for [AI goals and orders](AI-goals-and-orders), `4` for carriers/meshes/sounds/world objects/windows/console commands, `5` for terrain patches, `6` for map patches). If the game does not support it, the mod is refused with a clear message. |
 | `assemblies` | Your mod's DLL filenames in load order. Never include the game's own DLLs or dependency DLLs. |
 | `entry` | Full type name of your `IMod` class. Must have a public parameterless constructor. |
 | `dependencies` | Optional (API 2+). Other code mods your mod depends on, referenced by `id`. See [Depending on another mod](#depending-on-another-mod). |
-| `loadAfter` | Optional (API 2+). Mod IDs that must load before yours if they happen to be enabled. Affects load order only; they aren't required. |
+| `loadAfter` | Optional (API 2+). Mod IDs that must load before yours if they happen to be enabled. Affects load order only; they are not required. |
 | `incompatible` | Optional (API 2+). Mods that cannot run alongside yours. Each entry is an ID string or `{ "id": "...", "version": "<3.0.0" }`. |
-| `gameVersion` | Optional (API 2+). Supported Meitou versions, e.g. `">=0.16.0 <0.17.0"`. Nightlies match their base release (`0.16.1-nightly.x` counts as `0.16.1`). |
+| `gameVersion` | Optional (API 2+). Supported Meitou versions, e.g. `">=0.23.0 <0.25.0"`. Nightlies match their base release (`0.24.1-nightly.x` counts as `0.24.1`). |
+| `replacesScripts` | Optional (API 2+). Mod names (as in `mods.cfg`, without `.mod`) whose built-in KenshiLua scripts (`scripts/init/*.lua`) should not run while this mod is loaded, for code-mod ports that replace a Lua script while keeping the original mod's data. |
+| `lighting` | Optional. Shader hook configuration for custom world lighting (see [Code mod hooks](Code-mod-hooks#lighting-hooks)). |
+| `characterSurface` | Optional. Shader hook configuration for custom character surface shading (see [Code mod hooks](Code-mod-hooks#character-surface-hooks)). |
 
 Version ranges are space-separated comparators that must all be satisfied: `>=`, `>`, `<=`, `<`, or `=` (a bare version means `=`). JSON comments and trailing commas are allowed.
 
@@ -91,14 +94,16 @@ Version ranges are space-separated comparators that must all be satisfied: `>=`,
 
 - Meitou loads **enabled** mods in load order. Disabled mod DLLs are never touched. The game never silently reorders your list; the launcher's **Arrange** button calculates a valid order and previews the moves before applying them.
 - If a required dependency is missing, disabled, placed lower in the load order, out of version range, or failed to load, your mod is refused with a clear explanation.
+- A code mod whose feature Meitou has built in natively is skipped automatically so it does not conflict with the built-in setting.
 - Every enabled code mod runs automatically. Enabling a code mod counts as consent; there is no separate trust prompt.
 - Each mod gets its own isolated assembly load context. Game DLLs and Harmony always resolve from the game itself (even if copies sit in your mod folder), so a mod compiled against a slightly different build still loads; use `gameVersion` to restrict releases. Missing members only fail when actually executed. Third-party libraries you bundle load from your own folder, so two mods can safely ship different versions of the same library.
+- If your entry class implements `IModDataPhase`, `EditData` (and optionally `EditLateData`, after every mod's `EditData` has merged) runs on a single thread while game data is being loaded, before scenes, navmeshes, or population tables are built. See [Data phase](Code-mod-hooks#data-phase).
 - `Initialize` runs **once** on a background thread after game data finishes loading and before any world is created.
 - If `Initialize` throws an exception, your mod is unloaded cleanly: all of its registrations are discarded, its Harmony patches are rolled back, and the game continues normally.
 
 ## What you can register
 
-All registrations must happen inside `Initialize`.
+All registrations (other than `IModDataPhase` data edits) must happen inside `Initialize`.
 
 ### Simulation systems
 
@@ -107,7 +112,7 @@ c.AddSystem("counter", ctx => new CounterSystem(), SystemAnchor.AfterPart(Standa
 ```
 
 - Your factory runs **once per world**: every new game and every loaded save creates fresh instances of your systems.
-- `SystemAnchor.Before(part)`, `SystemAnchor.AfterPart(part)`, and `SystemAnchor.End` control where your system runs in the simulation tick. If the target part doesn't exist in a scene (for example, test scenes without aggro), your system is placed at the end.
+- `SystemAnchor.Before(part)`, `SystemAnchor.AfterPart(part)`, and `SystemAnchor.End` control where your system runs in the simulation tick. If the target part does not exist in a scene (for example, test scenes without aggro), your system is placed at the end.
 - Call `ctx.Find<T>()` to access built-in systems, such as `ctx.Find<Meitou.Simulation.Combat.CombatSystem>()`.
 - Implement only the `ITickSystem` phases you need (`Inputs`, `Schedule`, `Think`, `Move`, `BeforeAct`, `Act`, `Apply`, `SlowWorld`). Read [the determinism rules](#rules-that-keep-the-game-deterministic) before implementing any parallel phase.
 - Implement `IStateHashed` so your system's state is included in the world hash checked by the determinism tool.
@@ -131,12 +136,12 @@ Your data is stored in `meitou-mods/<your-id>.dat` inside the save folder, leavi
 
 ### Dialogue conditions and effects
 
-Mod condition and effect codes start at **1000** (lower numbers are reserved for the base game). Reference your codes in FCS dialogue records as the `condition name` or `action name` of a `DIALOG_ACTION`.
+Mod condition and effect codes start at **1000** (lower numbers are reserved for the base game). Because Meitou builds in support for `BFrizz_Extra_Extensions`, dialogue condition codes **1000 through 1006** are also reserved by the engine; start custom dialogue condition codes at **1007** or higher. Reference your codes in FCS dialogue records as the `condition name` or `action name` of a `DIALOG_ACTION`.
 
 ```csharp
-c.AddDialogueCondition(1000, check => check.Matches(IsRaining(check.World)));
-c.AddDialogueCondition(1001, check => check.Compare(CountDogs(check.World, check.Subject)));
-c.AddDialogueEffect(1000, act => act.World.Post("Something happened"));
+c.AddDialogueCondition(1100, check => check.Matches(IsRaining(check.World)));
+c.AddDialogueCondition(1101, check => check.Compare(CountDogs(check.World, check.Subject)));
+c.AddDialogueEffect(1100, act => act.World.Post("Something happened"));
 ```
 
 - `Matches(bool)` and `Compare(double)` evaluate the condition's value and comparison operator just like vanilla conditions.
@@ -152,7 +157,7 @@ c.AddRecordType(5000, "MY_THING");
 foreach (var record in c.Records(5000)) { /* ... */ }
 ```
 
-This reserves the record type number so other mods cannot collide with it. Note that whether custom record types survive full data merges and saves has not been tested yet.
+This reserves the record type number so other mods cannot collide with it. Record type **1000** (`VARIABLE`) is reserved by the built-in `BFrizz_Extra_Extensions` support. Note that whether custom record types survive full data merges and saves has not been tested yet.
 
 ### Equipment slots
 
@@ -165,7 +170,7 @@ c.AddEquipmentSlot(new ModSlot("mymod_hands", 10, 2, 2, 300, 120)); // section, 
 - Creates a new inventory section using the first argument as its name. Any `ARMOUR` or `ITEM` record with a matching FCS `slot` value can be equipped there, so your items remain standard `.mod` records (`10` is `ATTACH_GLOVES`, `11` is `ATTACH_NECK`).
 - Allowed `slot` numbers are `4`, `10`, `11`, or `15` and above (other numbers belong to the base game). Colliding with a built-in section name or another mod's name or slot number refuses your mod.
 - Each slot holds one item (1 to 20 grid cells wide and tall) and behaves like standard worn gear for armour stats, appearance, equipping, trading, looting, and locks.
-- Appears in the character and loot windows styled like the belt slot, positioned at `(x, y)` in UI-scale-1 pixels from the window's top-left corner. Choose an empty area since the window won't resize to fit it. Animals do not get custom slots.
+- Appears in the character and loot windows styled like the belt slot, positioned at `(x, y)` in UI-scale-1 pixels from the window's top-left corner. Choose an empty area since the window will not resize to fit it. Animals do not get custom slots.
 - Saves store the section name. If the save is loaded without your mod, the equipped item safely returns to the character's main inventory grid.
 
 ### Combat hits
@@ -175,7 +180,7 @@ c.AddEquipmentSlot(new ModSlot("mymod_hands", 10, 2, 2, 300, 120)); // section, 
 
 ### Interface
 
-`c.AddUi(extension)` registers an `IUiExtension` (from `Meitou.Game.Ui` in `MeitouClient.dll`), letting you define custom styles, controls, actions, overrides for vanilla UI, and HUD slot widgets (`UiSlots`). Inside `Register`, you can also attach controls to built-in screens, tweak existing widgets, and add right-click menu rows, panel lines, tooltips, dialogue replies, and fallback fonts (see [Code mod hooks](Code-mod-hooks#interface-and-input)). Use `c.Interface` to open built-in screens or control game speed and pause.
+`c.AddUi(extension)` registers an `IUiExtension` (from `Meitou.Game.Ui` in `MeitouClient.dll`), letting you define custom styles, controls, actions, overrides for vanilla UI, mod windows (API 4+), and HUD slot widgets (`UiSlots`). Inside `Register`, you can also attach controls to built-in screens, tweak existing widgets, and add right-click menu rows, panel lines, tooltips, dialogue replies, and fallback fonts (see [Code mod hooks](Code-mod-hooks#interface-and-input)). Use `c.Interface` to open built-in screens or control game speed and pause.
 
 ### Settings
 
@@ -199,7 +204,7 @@ You can register one settings object per mod. Properties with `[Setting]` appear
 
 Your property initializers act as defaults, and saved player values are loaded before `AddSettings` returns. Because settings change outside the simulation tick, copy updated values into your simulation during a serial phase.
 
-### Debug menu rows
+### Debug menu rows and console commands
 
 ```csharp
 c.AddDebugCommand("Spawn dogs", d =>
@@ -209,7 +214,7 @@ c.AddDebugCommand("Spawn dogs", d =>
 }, hasField: false);
 ```
 
-Adds a button (and optional text input if `hasField: true`) to the F10 debug menu below the built-in entries. Because the handler may run while a tick is in progress, never modify the world directly; read the context, queue a command, and return status text.
+Adds a button (and optional text input if `hasField: true`) to the F10 debug menu below the built-in entries. Because the handler may run while a tick is in progress, never modify the world directly; read the context, queue a command, and return status text. On API 4 and newer, you can also register text commands for the console and control channel with `c.AddConsoleCommand` (see [Code mod hooks](Code-mod-hooks#console-commands)).
 
 ### Commands
 
@@ -244,7 +249,7 @@ public void Initialize(ModContext c)
 static void UseVisitors(ModContext c) => c.Dependency<VisitorsMod>("settlement.visitors")!.AddBuyer(/* ... */);
 ```
 
-Never reference an optional dependency's types directly inside `Initialize`, in class fields, or in lambdas created inside `Initialize`. If the optional mod isn't installed, the JIT compiler will throw a `FileNotFoundException` when compiling `Initialize`, causing your mod to be refused.
+Never reference an optional dependency's types directly inside `Initialize`, in class fields, or in lambdas created inside `Initialize`. If the optional mod is not installed, the JIT compiler will throw a `FileNotFoundException` when compiling `Initialize`, causing your mod to be refused.
 
 **Building a framework mod:** put your public API in a single DLL listed in `assemblies`, expose an interface that your entry class implements, and bump the major version on breaking changes (so dependents can safely pin `>=1.2.0 <2.0.0`). If dependents register callbacks or data with you, key them by the caller's `c.Id` and implement `IModDependents` to clean them up if a dependent fails to initialize. Also add your `.mod` to dependents' FCS header dependencies so data files sort properly. See [`docs/modding-dependencies.md`](https://github.com/VlcekM/MeitouClient/blob/master/docs/modding-dependencies.md) for full details.
 
@@ -254,10 +259,11 @@ Saves record which code mods were active in `meitou-mods/environment.json`. If y
 
 For anything not covered by built-in hooks, use [Harmony](https://harmony.pardeike.net/) via `c.Harmony` (pre-created with your mod's `id`).
 
-- All mods share the single Harmony instance bundled with the game. Don't ship your own copy; it will be ignored.
+- All mods share the single Harmony instance bundled with the game. Do not ship your own copy; it will be ignored.
 - **Small methods can be inlined** by the JIT, causing patches on them to silently do nothing. Target larger methods or patch their callers instead.
 - When code mods are active, the game delays background precompilation until after `Initialize` finishes, so patches applied in `Initialize` always hit fresh methods.
 - Avoid bundling shared helper DLLs with Harmony patches inside them; if two mods ship the same helper DLL, Harmony can mix up their patches. Keep your patch classes in your own mod assembly.
+- If a Harmony patch targets an internal method, parameter, or field that a newer Meitou release renamed or removed, Meitou catches the binding error, rolls back the mod, and shows the standard "needs an update" notice instead of crashing.
 - Harmony patching on Linux and macOS has not been tested yet.
 
 ## Rules that keep the game deterministic
@@ -287,7 +293,7 @@ DIFFERS   1 against 4 threads: from tick 152
 baseline  the game alone agrees: the difference comes with the mods
 ```
 
-If runs diverge after a tick, `mod-check` replays up to that tick and pinpoints the first diverging phase, the affected characters, and the differing fields with both values. If runs already differ right after loading, check for leftover state that wasn't reset between worlds (such as static fields or mutated game data).
+If runs diverge after a tick, `mod-check` replays up to that tick and pinpoints the first diverging phase, the affected characters, and the differing fields with both values. If runs already differ right after loading, check for leftover state that was not reset between worlds (such as static fields or mutated game data).
 
 Test on a busy save with at least 64 characters so threading bugs actually surface. Useful flags: `--ticks n` (default `600`) and `--threads n` (default `4`).
 
@@ -299,7 +305,7 @@ Common reasons a mod is refused (shown in-game and in `log.txt`):
 | --- | --- |
 | `bad meitou.json` | Fix the syntax or value error in `meitou.json`; the message names the offending key. |
 | `built for code-mod API n` | Rebuild your mod against the current Meitou API version. |
-| `uses dependencies, ..., which need apiVersion 2` | Set `apiVersion` to `2` (or `3`). |
+| `uses dependencies, ..., which need apiVersion 2` | Set `apiVersion` to `2` or higher. |
 | `built for Meitou range; this is x` | Your `gameVersion` range excludes this Meitou build. Update the mod or the game. |
 | `needs X, which is not installed / not enabled` | Install and enable mod `X`. |
 | `needs X, which loads after it` | Move `X` above your mod (or click **Arrange** in the launcher). |
@@ -314,7 +320,7 @@ Common reasons a mod is refused (shown in-game and in `log.txt`):
 | `entry type ...` | Verify `entry` is the full type name, implements `IMod`, and has a public parameterless constructor. |
 | `failed to start` | `Initialize` threw an exception; check `log.txt` for the stack trace. |
 
-If a mod loads but tries to call a member that was removed in a newer Meitou release (such as an API 1/2 hook replaced in API 3), Meitou doesn't crash or refuse the whole mod. Instead, it stops just the broken part, continues running the game, and displays a single notice for the session:
+If a mod loads but tries to call a member that was removed in a newer Meitou release (such as an API 1/2 hook replaced in API 3), or applies a Harmony patch to a missing internal target, Meitou does not crash or refuse the whole game. Instead, it stops just the broken part, continues running the game, and displays a single notice for the session:
 
 ```
 Mod <mod> was built for another version of the game and needs an update; it is stopped and the rest of the game goes on.
