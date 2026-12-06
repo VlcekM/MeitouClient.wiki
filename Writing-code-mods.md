@@ -75,7 +75,7 @@ This page walks through creating, packaging, and testing a code mod. For a full 
 
 | Key | Description |
 | --- | --- |
-| `id` | Unique mod identifier: letters, digits, `.`, `_`, or `-`, up to 64 characters. Used for save data, your Harmony instance, and logs. Never change it after release, or players will lose their saved mod data. |
+| `id` | Unique mod identifier: ASCII letters, digits, `.`, `_`, or `-`, starting with a letter or digit, up to 64 characters. Used for save data, your Harmony instance, and logs. Never change it after release, or players will lose their saved mod data. |
 | `version` | Optional (API 2+). [SemVer](https://semver.org/) version string (e.g. `1.2.0`), checked by other mods' version ranges. |
 | `apiVersion` | Target code-mod API version: `1` through `6`. Set this to the lowest version that includes the hooks your mod uses (`3` for [AI goals and orders](AI-goals-and-orders), `4` for carriers/meshes/sounds/world objects/windows/console commands, `5` for terrain patches, `6` for map patches). If the game does not support it, the mod is refused with a clear message. |
 | `assemblies` | Your mod's DLL filenames in load order. Never include the game's own DLLs or dependency DLLs. |
@@ -85,8 +85,8 @@ This page walks through creating, packaging, and testing a code mod. For a full 
 | `incompatible` | Optional (API 2+). Mods that cannot run alongside yours. Each entry is an ID string or `{ "id": "...", "version": "<3.0.0" }`. |
 | `gameVersion` | Optional (API 2+). Supported Meitou versions, e.g. `">=0.23.0 <0.25.0"`. Nightlies match their base release (`0.24.1-nightly.x` counts as `0.24.1`). |
 | `replacesScripts` | Optional (API 2+). Mod names (as in `mods.cfg`, without `.mod`) whose built-in KenshiLua scripts (`scripts/init/*.lua`) should not run while this mod is loaded, for code-mod ports that replace a Lua script while keeping the original mod's data. |
-| `lighting` | Optional. Shader hook configuration for custom world lighting (see [Code mod hooks](Code-mod-hooks#lighting-hooks)). |
-| `characterSurface` | Optional. Shader hook configuration for custom character surface shading (see [Code mod hooks](Code-mod-hooks#character-surface-hooks)). |
+| `lighting` | Optional. Shader hook configuration for custom world lighting (see [Code mod hooks](Code-mod-hooks#visual-effects-and-shaders)). |
+| `characterSurface` | Optional. Shader hook configuration for custom character surface shading (see [Code mod hooks](Code-mod-hooks#visual-effects-and-shaders)). |
 
 Version ranges are space-separated comparators that must all be satisfied: `>=`, `>`, `<=`, `<`, or `=` (a bare version means `=`). JSON comments and trailing commas are allowed.
 
@@ -169,7 +169,7 @@ c.AddEquipmentSlot(new ModSlot("mymod_hands", 10, 2, 2, 300, 120)); // section, 
 
 - Creates a new inventory section using the first argument as its name. Any `ARMOUR` or `ITEM` record with a matching FCS `slot` value can be equipped there, so your items remain standard `.mod` records (`10` is `ATTACH_GLOVES`, `11` is `ATTACH_NECK`).
 - Allowed `slot` numbers are `4`, `10`, `11`, or `15` and above (other numbers belong to the base game). Colliding with a built-in section name or another mod's name or slot number refuses your mod.
-- Each slot holds one item (1 to 20 grid cells wide and tall) and behaves like standard worn gear for armour stats, appearance, equipping, trading, looting, and locks.
+- By default, each slot holds one item (1 to 20 grid cells wide and tall; `MaxItems` can allow up to `Width * Height` items, and `Secondary = true` allows sharing most existing slots) and behaves like standard worn gear for armour stats, appearance, equipping, trading, looting, and locks.
 - Appears in the character and loot windows styled like the belt slot, positioned at `(x, y)` in UI-scale-1 pixels from the window's top-left corner. Choose an empty area since the window will not resize to fit it. Animals do not get custom slots.
 - Saves store the section name. If the save is loaded without your mod, the equipped item safely returns to the character's main inventory grid.
 
@@ -180,7 +180,7 @@ c.AddEquipmentSlot(new ModSlot("mymod_hands", 10, 2, 2, 300, 120)); // section, 
 
 ### Interface
 
-`c.AddUi(extension)` registers an `IUiExtension` (from `Meitou.Game.Ui` in `MeitouClient.dll`), letting you define custom styles, controls, actions, overrides for vanilla UI, mod windows (API 4+), and HUD slot widgets (`UiSlots`). Inside `Register`, you can also attach controls to built-in screens, tweak existing widgets, and add right-click menu rows, panel lines, tooltips, dialogue replies, and fallback fonts (see [Code mod hooks](Code-mod-hooks#interface-and-input)). Use `c.Interface` to open built-in screens or control game speed and pause.
+`c.AddUi(extension)` registers an `IUiExtension` (from `Meitou.Game.Ui` in `MeitouClient.dll`), letting you define custom styles, controls, actions, overrides for vanilla UI, and HUD slot widgets (`UiSlots`). Inside `Register`, you can also attach controls to built-in screens, tweak existing widgets, and add right-click menu rows, panel lines, tooltips, dialogue replies, and fallback fonts (see [Code mod hooks](Code-mod-hooks#interface-and-input)). On API 4 and newer, register custom MyGUI `.layout` windows directly on `ModContext` with `c.AddWindow(...)`. Use `c.Interface` to open built-in screens or mod windows, or control game speed and pause.
 
 ### Settings
 
@@ -214,7 +214,7 @@ c.AddDebugCommand("Spawn dogs", d =>
 }, hasField: false);
 ```
 
-Adds a button (and optional text input if `hasField: true`) to the F10 debug menu below the built-in entries. Because the handler may run while a tick is in progress, never modify the world directly; read the context, queue a command, and return status text. On API 4 and newer, you can also register text commands for the console and control channel with `c.AddConsoleCommand` (see [Code mod hooks](Code-mod-hooks#console-commands)).
+Adds a button (and optional text input if `hasField: true`) to the F10 debug menu below the built-in entries. Because the handler may run while a tick is in progress, never modify the world directly; read the context, queue a command, and return status text. On API 4 and newer, you can also register text commands for the console and control channel with `c.AddConsoleCommand` (see [Code mod hooks](Code-mod-hooks#interface-and-input)).
 
 ### Commands
 
