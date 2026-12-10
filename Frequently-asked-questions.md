@@ -104,7 +104,7 @@ Messages the game writes while it runs: what it loaded, warnings, and errors. Ev
 
 ### How far back does the log go?
 
-It keeps your earlier sessions, with the newest at the bottom. Once it reaches about 10 megabytes, the oldest lines are removed.
+It keeps your earlier sessions, with the newest at the bottom. Once it reaches about 10 MB, the oldest lines are removed.
 
 ---
 
