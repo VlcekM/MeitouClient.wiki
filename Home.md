@@ -1,5 +1,6 @@
 Welcome to the MeitouClient wiki!
 
+- [Frequently asked questions](Frequently-asked-questions): Commonly asked questions such as where to find your saves, logs, settings, screenshots and photos.
 - [Environment variables and flags](Environment-variables-and-flags): Command-line options and environment variables for the game, viewer, tools, and launcher.
 - [Writing code mods](Writing-code-mods): Step-by-step guide to creating, packaging, and testing C# code mods.
 - [Code mod hooks](Code-mod-hooks): Full reference of engine hooks, observers, filters, and UI extensions.
