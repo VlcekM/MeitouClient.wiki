@@ -158,7 +158,7 @@ It appears the first time a character says something in your game.
 
 ### Where are my game settings?
 
-In the file `meitou.user.json`, in the Meitou folder itself, next to your `save` folder (not inside it). The launcher's **Open** button next to **Data folder** opens it.
+In the file `meitou.user.json`, in the Meitou folder itself. The launcher's **Open** button next to **Data folder** opens it.
 
 ---
 
