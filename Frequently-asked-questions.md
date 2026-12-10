@@ -104,7 +104,7 @@ Messages the game writes while it runs: what it loaded, warnings, and errors. Ev
 
 ### How far back does the log go?
 
-It keeps your earlier sessions, with the newest at the bottom. Once it reaches about 10 MB, the oldest lines are removed.
+It keeps your earlier sessions, with the newest at the bottom. Once it reaches about 10 megabytes, the oldest lines are removed.
 
 ---
 
@@ -158,7 +158,7 @@ It appears the first time a character says something in your game.
 
 ### Where are my game settings?
 
-In the file `meitou.user.json`, in the same folder as your `save` folder.
+In the file `meitou.user.json`, in the Meitou folder itself, next to your `save` folder (not inside it). The launcher's **Open** button next to **Data folder** opens it.
 
 ---
 
