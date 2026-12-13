@@ -1,6 +1,6 @@
 This guide explains how code mods make characters act: adding custom AI goals, adding jobs to a character's job list, and issuing direct orders. If you are new to code mods, start with [Writing code mods](Writing-code-mods); for other hooks, see [Code mod hooks](Code-mod-hooks). The full engine specification lives in [`docs/modding.md`](https://github.com/VlcekM/MeitouClient/blob/master/docs/modding.md#registration-surface) under "Chooser goals and jobs", "Mod jobs", and "Ordering characters".
 
-These APIs require **code-mod API 3 or higher** (the current engine API is **6**), so set `"apiVersion": 3` (or higher) in `meitou.json`. If you are updating a mod written for API 1 or 2, see [Moving from API 1 or 2](#moving-from-api-1-or-2).
+These APIs require **code-mod API 3 or higher** (the current engine API is **9**), so set `"apiVersion": 3` (or higher) in `meitou.json`. If you are updating a mod written for API 1 or 2, see [Moving from API 1 or 2](#moving-from-api-1-or-2).
 
 ## How characters choose
 

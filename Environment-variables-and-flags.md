@@ -2,7 +2,8 @@ This page mirrors [`docs/launch-options.md`](https://github.com/VlcekM/MeitouCli
 
 ### How Meitou finds settings and your Kenshi install
 
-- User settings are saved in `meitou.user.json`.
+- User settings are saved in `meitou.user.json`; a dedicated server's options can also be kept in `meitou.server.json`
+  ([server config](https://github.com/VlcekM/MeitouClient/blob/master/docs/dedicated-server.md#server-config)).
 - Meitou looks for your Kenshi installation in this order:
   1. The `KENSHI_PATH` environment variable.
   2. `meitou.local.json` in the current working directory, the executable's directory, or any parent directory.
@@ -21,7 +22,41 @@ Parsed in `src/Meitou.Game/Host/GameOptions.cs` and `Program.cs`. Any flags not 
 |---|---|---|---|
 | `--new-game [start]` | start name | `Wanderer` | Jumps straight into a new game with your squad at its starting town. |
 | `--list-starts` | | | Lists all available game starts and exits. |
-| `--mods-cfg <file>` | file path | `data/mods.cfg` | Loads enabled mods, load order, language, and code mods from a custom file instead of `data/mods.cfg` (relative paths resolve from the working directory; exits with code `2` if missing). Overrides `MEITOU_MODS_CFG`. Read-only: the launcher still writes `data/mods.cfg`. |
+| `--mods-cfg <file>` | file path | `data/mods.cfg` | Loads enabled mods, load order, language, and code mods from a custom file instead of `data/mods.cfg` (relative paths resolve from the working directory; exits with code `2` if missing). Overrides `MEITOU_MODS_CFG`. Read-only: the launcher still writes `data/mods.cfg`. A client that must change its mods to join a server starts itself again with `--mods-cfg <data folder>/mp-session/mods.cfg` ([replication](https://github.com/VlcekM/MeitouClient/blob/master/docs/replication.md#mod-parity)). |
+| `--server` | | off | The world scales as a dedicated server's for many players ([server scaling](https://github.com/VlcekM/MeitouClient/blob/master/docs/simulation.md#server-scaling)), and the loading pause is off; a single player's game never sets it. |
+| `--listen <port>` | port | off | With `--server --no-gpu`: accepts replica clients on this port, over UDP unless `--transport tcp` ([replication](https://github.com/VlcekM/MeitouClient/blob/master/docs/replication.md#transport-and-fan-out), [UDP transport](https://github.com/VlcekM/MeitouClient/blob/master/docs/replication.md#udp-transport); a UDP server needs its UDP port reachable, a TCP one its TCP port): each whose mods are the server's ([mod parity](https://github.com/VlcekM/MeitouClient/blob/master/docs/replication.md#mod-parity)) is seated, sends commands and its view, and gets the world's state in frames; a client with other mods is refused with the server's manifest. The game logs the hub's figures every 10 s. |
+| `--stop-with-host` | | off | With `--listen` and `MEITOU_HOST_TOKEN`: the server ends when its host's connection has been gone 8 s, or when no host came within 3 minutes (the title's Host page starts its servers so; [host and join](https://github.com/VlcekM/MeitouClient/blob/master/docs/replication.md#host-and-join)). |
+| `--max-players <n>` | 0-200 | `0` (no limit) | With `--listen`: the most players seated at once, the host among them; a new player beyond it is refused ("the server is full"), a reconnect never ([joining](https://github.com/VlcekM/MeitouClient/blob/master/docs/replication.md#transport-and-fan-out)). A Steam lobby is made that large. The Host window's *Max players* box passes it. |
+| `--pause-when-empty` | | off | With `--listen`: the clock stops while no player is connected (every remote seat away) and runs again when one joins, in either mode ([clock](https://github.com/VlcekM/MeitouClient/blob/master/docs/replication.md#replica-session)). |
+| `--freeze-offline` | | off | Suspend offline factions' characters and bases, including in loaded zones. See [server rules](https://github.com/VlcekM/MeitouClient/blob/master/docs/replication.md#server-rules). |
+| `--no-offline-raids` | | off | Block hostile campaigns against offline factions and recall active raids. |
+| `--force-camera-leash` | | off | Keep clients' cameras near their own faction regardless of local settings. |
+| `--no-player-shops` | | off | Disable multiplayer counter purchases and orders. Faction barter remains available. |
+| `--mutual-war` | | off | With `--listen`: each world starts with [mutual war](https://github.com/VlcekM/MeitouClient/blob/master/docs/simulation.md#mutual-war) on (a war needs both factions to declare it; factions not at war cannot attack or rob each other); the host menu can turn it off. |
+| `--pvp-zone` | `<names>` | `Bast` | With `--listen`: the biome groups (comma-separated names or string ids) of the [PvP zone](https://github.com/VlcekM/MeitouClient/blob/master/docs/simulation.md#pvp-zone), where human factions attack and rob each other without a war and start none; `off`: no zone. |
+| `--learn-in-place` | | off | Blueprints are read where they lie, for the reader's faction, and never move ([Learn in place](https://github.com/VlcekM/MeitouClient/blob/master/docs/game/loot-recovery.md#learn-in-place)). |
+| `--vendor-respawn` | | off | With `--server`: a town shop whose vendor is dead, caged or carried off for a game day gets a new one, and the old one trades no more ([vendor respawn](https://github.com/VlcekM/MeitouClient/blob/master/docs/simulation.md#vendor-respawn-meitou-only)). |
+| `--boss-respawn <hours>` | 0-2400 | `0` (never) | With `--server`: a unique character dead or imprisoned for that many game hours is made again in its town squad, and its old body is a unique no more ([boss respawn](https://github.com/VlcekM/MeitouClient/blob/master/docs/simulation.md#boss-respawn-meitou-only)). |
+| `--no-takeovers` | | off | With `--server`: no town changes to one of its override versions, whatever the world states say ([no takeovers](https://github.com/VlcekM/MeitouClient/blob/master/docs/simulation.md#no-takeovers-meitou-only)). |
+| `--interaction-time <x>` | 0.01-100 | `1` | With `--server`: picking a lock and cutting a lock or shackles with a tool take x times the game's time (0.5: half as long; [server rules](https://github.com/VlcekM/MeitouClient/blob/master/docs/replication.md#server-rules)). |
+| `--motd <text>` | text | empty | Greet the joining player in a message box they close with Ok. |
+| `--send-ticks <n>` | integer | `2` | With `--listen`: ticks between the sends to the clients (2: 15 Hz at the 30 Hz tick; `ServerScaling.SendTicks`). |
+| `--player-mode <mode>` | `coop`, `clans` | as the world is | With `--listen`: puts the seats' mode before the first client joins (`coop`: every seat plays the player faction; `clans`: each gets a clan of its own). |
+| `--connect <address>` | `host:port`, `udp://host:port`, `tcp://host:port` | | Without `--bots`: plays as a client of a server (`--server --listen`): no world of its own, saving, loading and the level editor are the server's, and the debug menu's cheats are an admin's ([replication](https://github.com/VlcekM/MeitouClient/blob/master/docs/replication.md#replica-session), [admin](https://github.com/VlcekM/MeitouClient/blob/master/docs/replication.md#host-and-join)); conflicts with `--server`, `--new-game`, `--load`, `--continue`, `--sandbox`, `--duel` and `--battle`; `--no-gpu` works. The hello carries the hash of this run's mods; when the server refuses them, the differences are logged (`mods` lines) and the run exits with `3` under `--no-gpu`, else starts on the title with a prompt that offers to sync them ([mod parity](https://github.com/VlcekM/MeitouClient/blob/master/docs/replication.md#mod-parity)). With `--bots`: the hub the bots connect to. |
+| `--transport <name>` | `udp`, `tcp`, `steam` | `udp` | With `--listen` or `--connect`: the links: UDP ([replication](https://github.com/VlcekM/MeitouClient/blob/master/docs/replication.md#udp-transport)) or TCP, which a server listens on one of and a client uses the same of (a `--connect` address may say it, `udp://host:port`, `tcp://host:port`, and must not contradict `--transport`). `steam`: peer to peer over Steam Datagram Relay, `--listen <virtual port>` and `--connect <steamid64>[:<port>]`; needs the Steam client and Kenshi's Steam App ID ([replication](https://github.com/VlcekM/MeitouClient/blob/master/docs/replication.md#steam)). |
+| `+connect <target>` | `lobby:<id>`, `ip:<host>:<port>` | | Joins a game as `--connect` does (what Steam's Join Game starts the game with); also `+connect_lobby <id>` and a `meitou://join/...` link as an argument. A malformed one exits with 2, a lobby that cannot be joined with 3. |
+| `--no-steam-online` | | off | Does not connect to the Steam client for lobbies, Rich Presence, Join Game and `--transport steam`. |
+| `--title-notice <text>` | text | | Shows the text in a message box when the title opens (a game the Multiplayer window started that could not connect explains itself there). |
+| `--player-id <id>` | text | the Multiplayer window's name, else `player-<user name>` | The name a `--connect` client plays as, which the other players see; its seat is its key's (docs/replication.md "Identity"). A Steam invite's game plays as the window's name too. |
+| `--net-delay <ms>` | milliseconds | `0` | With `--connect` (no `--bots`): a test aid, adds `ms` to the replica link's round trip, half to each direction, in the transport (`DelayedConnection`; the link stays reliable and ordered). Pings measure it (`rttMs` of the control channel's `latency net`). See [responsiveness](https://github.com/VlcekM/MeitouClient/blob/master/docs/replication.md#responsiveness). |
+| `--net-jitter <ms>` | milliseconds | `0` | With `--connect`: each message's delay moves by up to `ms` either way, per direction (a message never passes one sent before it). |
+| `--net-loss <percent>` | percent, up to 90 | `0` | With `--connect`: that share of the messages is held back by a retransmission timeout (the larger of 200 ms and 1.5 round trips), as a reliable link does after a loss; none is dropped. |
+| `--bots <n>` | integer | `0` | With `--connect`: runs `n` bot clients in this process instead of the game (no world, window or sound; the install and its mods are loaded for the game data), until `--quit-after` or a signal. Each joins as player `bot-0000`, `bot-0001`, ... (a restart takes the same seats), keeps its view on its characters and now and then selects and moves them. |
+| `--bot-order <seconds>` | number | `6` | With `--bots`: the mean time between a bot's orders. |
+| `--nav-prebake <set>` | `none`, `towns`, `all` | `towns` | With `--server`: the zones whose navmesh is loaded from the cache or built in the background from boot, behind the zones the players need: `towns` the zones of the level's towns, `all` every zone with land too (about 3,000 zones, 6-7 MB each: ~20 GB), `none` only on demand. A zone loaded stays loaded on a server ([server scaling](https://github.com/VlcekM/MeitouClient/blob/master/docs/simulation.md#server-scaling)). |
+| `--nav-prebake-radius <n>` | integer | `0` | With `--nav-prebake towns`: also the land zones within `n` zones of a town's zones (`1`: ~1,900 zones instead of ~390). |
+| `--ragdoll-proxy <on\|off>` | `on`, `off` | `on` | With `--server`: a whole-body ragdoll is a single root body on the server and a replica runs the articulated ragdolls itself; `off`: the server simulates every ragdoll as a single player's game does ([ragdolls](https://github.com/VlcekM/MeitouClient/blob/master/docs/simulation.md#ragdolls), [on a replica](https://github.com/VlcekM/MeitouClient/blob/master/docs/replication.md#ragdolls-on-a-replica)). |
+| `--utf8-names` | | off | File and mod names as UTF-8 on Windows too, as on Linux and macOS ([name encoding](https://github.com/VlcekM/MeitouClient/blob/master/docs/formats/overview.md#name-encoding)): for multiplayer sessions across systems; a `mods.cfg` with non-ASCII names written in the Windows code page is then misread. |
 | `--data-check` | | | Scans the active load order for data and level file errors (missing mods, changed record types, etc.) and exits (`0` = clean, `1` = problems found). |
 | `--load <folder>` | save folder | none | Loads a Meitou or vanilla Kenshi save directly. Works with `--screenshot`. |
 | `--continue` | | off | Loads the newest save across all save folders (`SaveModList.Roots`) without verifying that its mods match the current load order. Cannot be combined with `--load`; exits with code `1` if no save exists. |
@@ -32,11 +67,11 @@ Parsed in `src/Meitou.Game/Host/GameOptions.cs` and `Program.cs`. Any flags not 
 | `--quit-after <s>` | seconds | none | Exits automatically after `s` seconds and prints the frame rate (smoke test). |
 | `--no-precompile` | | off | Disables background JIT precompilation; methods compile on first use instead. |
 | `--play-bench <dir>` | folder | none | Runs a scripted benchmark, logs every frame to `frames.csv` and `summary.md`, and exits. Forces unlimited FPS and vsync off (a later `--vsync` turns vsync back on). Works with `--load` or `--new-game` on Vulkan and Metal ([bench](https://github.com/VlcekM/MeitouClient/blob/master/docs/bench.md#play-benchmark)). |
-| `--benchmark <tier>` | `low`, `medium`, `high`, `ultra`, `extreme` | none | Runs the launcher benchmark at the given quality tier using default settings (ignores and does not touch `meitou.user.json`). Requires `--benchmark-out`. On macOS runs on Vulkan or, with `--renderer metal`, in a full-screen Space with a fixed 1920x1080 scene. Exit codes: `0` ok, `5` GPU lacks ray queries required by tier, `6` wrong save for scenario, `7` unknown scenario ([bench](https://github.com/VlcekM/MeitouClient/blob/master/docs/bench.md#launcher-benchmark)). |
+| `--benchmark <tier>` | `low`, `medium`, `high`, `ultra`, `extreme` | none | Runs the launcher benchmark at the given quality tier using default settings (ignores and doesn't touch `meitou.user.json`). Requires `--benchmark-out`. On macOS runs on Vulkan or, with `--renderer metal`, in a full-screen Space with a fixed 1920x1080 scene. Exit codes: `0` ok, `5` GPU lacks ray queries required by tier, `6` wrong save for scenario, `7` unknown scenario ([bench](https://github.com/VlcekM/MeitouClient/blob/master/docs/bench.md#launcher-benchmark)). |
 | `--benchmark-scenario <id>` | `bases`, `shark-flyby`, `stress-base` | `bases` | Selects the benchmark scenario. `bases` and `stress-base` require `--load` with their saves; `shark-flyby` forbids `--load`. |
 | `--benchmark-out <dir>` | folder | none | Output directory for `--benchmark` (`frames.csv`, `summary.md`, `result.json`). |
-| `--benchmark-list <file>` | file path | | Writes benchmark version, supported renderers, and available scenarios as JSON and exits. Must be the only arguments. |
-| `--benchmark-probe <file> [--renderer metal]` | file path | | Probes hardware via a headless Vulkan device (or the Mac's Metal device with `--renderer metal`), writes a JSON report, and exits. Must be the only arguments. |
+| `--benchmark-list <file>` | file path | | Writes benchmark version, the renderers it runs on and available scenarios as JSON and exits. Must be the only arguments. |
+| `--benchmark-probe <file> [--renderer metal]` | file path | | Probes hardware via a headless Vulkan device (with `--renderer metal` the Mac's Metal device), writes a JSON report, and exits. Must be the only arguments. |
 | `--settings-schema <file>` | file path | | Writes the launcher's settings schema and exits. Must be the only two arguments; creates no log or window. |
 | `--recommend-preset <file>` | file path | | Writes the recommended graphics preset for this hardware (`HardwareProbe`, [launcher](https://github.com/VlcekM/MeitouClient/blob/master/docs/launcher.md#graphics)) as JSON and exits. Must be the only two arguments; creates no log or window. |
 | `--wiki-export <dir>` | folder | | Exports game data (zones, towns, factions, squads, NPCs, items, buildings, shops, characters, research, animals, spawns, including active mods) as JSON for agent playtesting and exits ([agent playtest](https://github.com/VlcekM/MeitouClient/blob/master/docs/agent-playtest.md)). |
@@ -53,13 +88,34 @@ Used by automated playtesting ([agent playtest](https://github.com/VlcekM/Meitou
 | `--screenshot-after <s>` | seconds | none | Waits `s` seconds after setup, saves a screenshot, and exits (`0` ok, `3` setup failed, `4` screenshot failed). |
 | `--screenshot-out <png>` | file path | `<control-dir>/shot.png` or `./meitou-shot.png` | Output file for `--screenshot-after`. |
 
+### Without a GPU
+
+`--no-gpu` (or `MEITOU_NO_GPU=1`) runs the whole game with no graphics device, window or sound (`HeadlessGameLoop`); `--renderer` is ignored.
+No native Vulkan, Metal, GLFW, OpenAL, FreeType or Steam library is loaded (**Verified**: `/proc/<pid>/maps` of a Linux `--no-gpu --new-game`
+run lists none; only their managed wrapper assemblies are mapped).
+
+- Each frame steps what the drawn loops step besides drawing: the world's ticks, saves, loads, a new game and the main menu, the camera rig, the
+  interface's screens and control-tick actions, the code mods' frames (the Lua mods run in the world's tick), the interior view, the weather
+  scheduler and the hazards the simulation reads, the effect groups (weather effects, map placers, building effects) and the control channel. Frames
+  run at `--fps-limit` (default 30, `0` uncapped; `--play-bench` uncapped).
+- Buildings: the zones within one zone width (4608 units) of the camera's target and of each player character are laid out on workers as the
+  object renderer lays them out, and kept for their indoor volumes; a runtime building lays its zone out again (once a frame, not for ground
+  items). The interior view, the picks on building floors, the floor ground types and the interiors shown to the simulation are asked of them.
+  The interior view opens the buildings a drawn run opens (**Verified**: in a `--headless` new game `interior-view 0` over 40 of The Hub's
+  buildings opens one Small Shack; in a `--no-gpu` one that shack, the leader ordered into it, a building placed with `place-building` and the
+  same after a quicksave and quickload all show in `state`'s `interior.views`, and none after `clear-building`).
+- Scene changes have no sky arrival and no loading cover wait.
+- No pictures: `--screenshot` and `--benchmark` are refused (exit `2`); the channel's `screenshot` and `--screenshot-after` fail with
+  `--no-gpu draws no picture`; a feedback report is taken without one. `--play-bench` writes its summary with the GPU columns at 0.
+- The pointer moves only through the control channel (`mouse`, `click`, `press`, `release`). The run never writes `meitou.user.json`.
+
 ### Graphics and UI
 
 | Option | Value | Default | What it does |
 |---|---|---|---|
 | `--fps-limit <n>` | integer | `150` (`meitou.user.json`) | Caps frame rate when vsync is off (`0` = unlimited). |
 | `--vsync` / `--no-vsync` | | `meitou.user.json` (off) | Overrides vsync for this session. |
-| `--hdr` / `--no-hdr` | | `meitou.user.json` (off) | Enables or disables HDR10 output for this session ([render-post](https://github.com/VlcekM/MeitouClient/blob/master/docs/render-post.md#hdr-output)). |
+| `--hdr` / `--no-hdr` | | `meitou.user.json` (off) | Enables or disables HDR10 output for this session ([post](https://github.com/VlcekM/MeitouClient/blob/master/docs/render-post.md#hdr-output)). |
 | `--renderer <vulkan\|metal>` | `vulkan` or `metal` | `vulkan` | Chooses the graphics backend. Metal is macOS only; the launcher sets this automatically. |
 | `--metal-gpu-budget <MB>` | MB (> 0) | `MEITOU_METAL_GPU_BUDGET_MB`, or 1/3 of Mac RAM (`5120` to `10240`) | Sets Metal's GPU memory guard ceiling for this session. Overrides the environment variable. |
 | `--ui <faithful\|meitou>` | `faithful` or `meitou` | `meitou.user.json` (`meitou`) | Switches UI style independently of graphics settings. |
@@ -143,9 +199,11 @@ When an option maps to a settings row, it overrides that setting for the current
 | `--distance <u>` | units | matches radius | Camera boom distance. |
 | `--fly-to <x>,<z>` | world X,Z | | With `--screenshot`: moves the camera to `(x, z)` before capturing. |
 | `--windowed` | | off (fullscreen) | Opens a bordered window (at `--size`, else the Resolution setting, else maximized). |
+| `--background` | | off | Shows the window behind the others without taking the focus; it comes forward when the user brings it there (taskbar, Dock icon, Alt/Cmd+Tab), and full screen (or maximising) waits until then. On Linux the window manager may still focus it. On macOS without it, the game takes the focus once at start, and a window the user left while it loads is shown behind the others the same way. |
 | `--hidden-window` | | off | Creates an invisible window (implies `--windowed`) for unattended runs like `--play-bench`. Renders and presents normally. |
 | `--headless` | | off | Runs without a window, swapchain, or audio, rendering offscreen at `--size` (default `1920x1080`, 30 FPS unless `--fps-limit` is set). Designed for the agent channel. Also enabled by `MEITOU_HEADLESS=1`. |
-| `--gpu <n or name>` | number in `log.txt`'s `gpu` list, or part of the name | the Graphics card setting | Draws on that Vulkan device for this run; a missing or unusable one falls back to the best ([native renderer](https://github.com/VlcekM/MeitouClient/blob/master/docs/renderer-native.md#which-gpu)). |
+| `--no-gpu` | | off | Game only: runs without any graphics device ([Without a GPU](#without-a-gpu)). Implies `--headless` and `--no-audio`. Also enabled by `MEITOU_NO_GPU=1`. |
+| `--gpu <n or name>` | number in log.txt's `gpu` list, or a part of the name | the Graphics card setting | Draws on that Vulkan device for this run; a missing or unusable one falls back to the best ([native renderer](https://github.com/VlcekM/MeitouClient/blob/master/docs/renderer-native.md#which-gpu)). |
 | `--monitor <n>` | 1-based index | the Monitor setting | Starts the window and its full screen on monitor `n` (GLFW's order) for this run; a missing one is automatic ([viewer](https://github.com/VlcekM/MeitouClient/blob/master/docs/viewer.md), Alt+Enter). |
 | `--show-keys` | | off | Opens the F10 key list on startup. |
 | `--play-shots` | | off | Continuously flies through saved camera bookmarks in a loop. |
@@ -162,7 +220,7 @@ When an option maps to a settings row, it overrides that setting for the current
 | `--sway-step <s>` | seconds | | Advances grass sway by `s` seconds per frame (for motion checks with screenshots or benchmarks). |
 | `--orbit-step <deg>` | degrees | | With `--screenshot`: orbits the camera by `deg` each frame to test upscaler motion vectors. |
 | `--wireframe` | | off | Renders geometry in wireframe mode. |
-| `--action-log <who>` | `off`, `squad`, or `everyone` | `everyone` | Logs character task changes and reasons to `log_actions.txt` next to `log.txt` ([simulation](https://github.com/VlcekM/MeitouClient/blob/master/docs/simulation.md), "Action log"): `everyone` logs every character's changes, `squad` logs the player's characters with each decision trace; can also be toggled in the F10 menu. |
+| `--action-log <who>` | `off`, `squad`, or `everyone` | `everyone` | Logs character task changes and reasons to `log_actions.txt` next to `log.txt` ([simulation](https://github.com/VlcekM/MeitouClient/blob/master/docs/simulation.md), "Action log"): `everyone` every character's, `squad` the player's characters' with each decision's trace; can also be toggled in the F10 menu. |
 | `--debug <n>` | `1` or `2` | off | Terrain debug visualization: `1` = blend-map slot weights, `2` = layer weights. |
 | `--debug-shadows <n>` | `1` to `4` | off | Shadow debug view: `1` = four cascade maps, `2` = shadow factor by cascade, `3` = shadow factor multiplied on scene, `4` = ray-traced sun view (blue cascades, green lit, red shadowed) with trace reason logs. |
 | `--help` / `-h` | | | Prints command-line usage. |
@@ -201,13 +259,13 @@ When an option maps to a settings row, it overrides that setting for the current
 | `--gi-debug <0..3>` | `0` to `3` | `0` | GI debug overlay: `1` = hit distance, `2` = one-bounce light, `3` = normals. |
 | `--gi-hybrid <parts>` | comma list: `relocate`, `clouds`, `cache` | off | Enables `gihybrid` with only the listed sub-features ([render-gi](https://github.com/VlcekM/MeitouClient/blob/master/docs/render-gi.md)). Maps to Lighting > Indirect light rows (live). |
 | `--fog <u>` | units | `250000` | Distance where atmospheric haze reaches 100% (Sky & weather > Haze, `10000..1000000`, live). |
-| `--material-distance <u>` | units | `30000` | Distance beyond which terrain switches to biome ground color (World > Draw distances, `2000..100000`, live). |
+| `--material-distance <u>` | units | `30000` | Distance beyond which terrain switches to biome ground colour (World > Draw distances, `2000..100000`, live). |
 | `--terrain-error <px>` | pixels | `16` (Meitou), `10` (Faithful) | Maximum allowed terrain LOD pixel error near the camera. |
 | `--object-distance <u>` | units | `20000` (Meitou), `12000` (Faithful) | Full-detail draw distance for placed objects. |
 | `--range-large <u>` | units | `50000` | Draw range for large foliage. |
 | `--distant-range <zones>` | zones | `10` | How far distant towns render (`0` disables them). |
 | `--impostor-budget <MB>` | MB | 8% VRAM (5% integrated), `48` to `1024` | VRAM cap for resident impostor atlases (World > Far impostors, `0..2048` MB in 16 MB steps; `0` = auto, live). |
-| `--no-load-cache` | | off | Skips reading and writing load caches (foliage layouts, character LODs, world color map, terrain color tiles). |
+| `--no-load-cache` | | off | Skips reading and writing load caches (foliage layouts, character LODs, world colour map, terrain colour tiles). |
 | `--cache-root <dir>` | folder | the data folder (`MEITOU_DATA_DIR`) | Moves all derived caches (LODs, impostors, shaders, pipelines, terrain tiles, navmesh, audio codebooks, item icons) into this directory. Settings, saves, and photo presets stay put. Individual `MEITOU_*_CACHE` variables still take precedence. |
 | `--low-end` | | off | Low-end PC preset: short draw distances, no GI/shadows/reflections/AO/relief/light shafts/AA, `0.83` render scale, sparse grass and particles, simple terrain shading, and Faithful UI/main menu (leaves saved settings untouched). Flags placed after it override graphics options. |
 | `--benchmark-baseline` | | off | Locked Vulkan benchmark configuration: `1920x1080` window (implies `--windowed`, later `--size` overrides), Medium tier, no GI (no ray queries), no ground parallax or tessellation, no upscaler, SMAA at native scale. Ignores and preserves saved settings. Later graphics flags are ignored in the game (honored in the viewer). Vulkan only (Metal applies saved settings over it). |
@@ -224,7 +282,7 @@ When an option maps to a settings row, it overrides that setting for the current
 | `--no-heat-haze` | | on | Disables heat haze distortion. |
 | `--bloom <x>` | `0` to `0.25` | from preset | Bloom intensity (`0` disables bloom). |
 | `--particle-divisor <0\|1\|2\|4>` | divisor | `0` | Renders weather particles at `1/n` resolution (`0` picks per sprite). Rain and fire stay full resolution. |
-| `--gtao-quality <0\|1\|2>` | `0`, `1`, or `2` | `1` | Ambient occlusion quality. For `gtao`: `0` = half-res 2x4, `1` = half-res 3x6, `2` = full-res 3x6 ([render-post](https://github.com/VlcekM/MeitouClient/blob/master/docs/render-post.md), "GTAO"). For SSAO: 8, 12, or 20 taps. |
+| `--gtao-quality <0\|1\|2>` | `0`, `1`, or `2` | `1` | Ambient occlusion quality. For `gtao`: `0` = half-res 2x4, `1` = half-res 3x6, `2` = full-res 3x6 ([post](https://github.com/VlcekM/MeitouClient/blob/master/docs/render-post.md), "GTAO"). For SSAO: 8, 12, or 20 taps. |
 
 ### Meitou and Faithful switches
 
@@ -314,8 +372,8 @@ The launcher accepts no command-line options of its own. When launching the game
 Environment variables managed by the launcher:
 
 - Sets `KENSHI_PATH`.
-- On Windows with `steam_api64.dll` and **Launch as Kenshi on Steam** enabled, sets `SteamAppId`, `SteamGameId`, and creates a temporary `steam_appid.txt`.
-- On macOS, clears any inherited `MEITOU_METAL_GPU_BUDGET_MB`, then sets it (when using Metal with a non-Auto budget) or the Vulkan loader path (`DYLD_LIBRARY_PATH`, `MacSupport.cs`). The Benchmark page clears every inherited `MEITOU_METAL_*` variable so benchmark results do not depend on them.
+- On Windows and Linux, for a Kenshi install with `steam_api64.dll` and **Launch as Kenshi on Steam** enabled, sets `SteamAppId`, `SteamGameId`, and creates a temporary `steam_appid.txt`.
+- On macOS, clears any inherited `MEITOU_METAL_GPU_BUDGET_MB`, then sets it (when using Metal with a non-Auto budget) or the Vulkan loader path (`DYLD_LIBRARY_PATH`, `MacSupport.cs`). The Benchmark page clears every inherited `MEITOU_METAL_*` variable (the result must not depend on them).
 
 ## Development executables
 
@@ -334,8 +392,14 @@ All environment variables starting with `MEITOU_` are automatically recorded in 
 | `MEITOU_MODS_CFG` | `src/Meitou.Game/Host/Program.cs` | Same as `--mods-cfg <file>` (the CLI flag wins if both are set). |
 | `MEITOU_CONTROL_DIR` | `src/Meitou.Game/DevTools/Agents/AgentChannel.cs` | Same as `--control-dir <dir>` (the CLI flag wins). |
 | `MEITOU_HEADLESS` | `src/Meitou.Game/Rendering/Frame/WorldCommandLine.cs` | `1`: same as `--headless`. |
+| `MEITOU_NO_GPU` | `src/Meitou.Game/Rendering/Frame/WorldCommandLine.cs` | `1`: same as `--no-gpu`. |
+| `MEITOU_HOST_TOKEN` | `src/Meitou.Game/Host/ServerHubHost.cs` | A server's host token, and on a client the token it proves itself the host with ([host and join](https://github.com/VlcekM/MeitouClient/blob/master/docs/replication.md#host-and-join)). Never on the command line, which the log records. |
+| `MEITOU_ADMIN_PASSWORD` | `src/Meitou.Game/Host/ServerHubHost.cs` | A server's admin password: a player who types it into the F10 menu's login may use the cheats ([host and join](https://github.com/VlcekM/MeitouClient/blob/master/docs/replication.md#host-and-join)). Unset or empty: nobody logs in. Never on the command line; the Multiplayer window's Host page sets it from its admin password field. |
+| `MEITOU_LOG_NAME` | `src/Meitou.Game/Host/GameConsole.cs` | A plain file name next to the executable the run logs to instead of `log.txt` (a hosted server's `server.log`). |
+| `MEITOU_RETURN_TO_TITLE` | `src/Meitou.Game/Multiplayer/GameRelaunch.cs` | `1`: a `--connect` game that cannot connect starts the title with the reason instead of ending, and one whose link ends while it plays goes back to its title (set for the restart of a mod switch from the title). |
 | `DYLD_LIBRARY_PATH` | `src/Meitou.Game/Rendering/Gpu/Core/VulkanDevice.cs`, `launcher/Meitou.Launcher/MacSupport.cs` | macOS Vulkan loader search path (set by the launcher). |
-| `SteamAppId` | `src/Meitou.Game/Host/SteamSession.cs` | Steam app ID (set by the launcher on Windows). |
+| `SteamAppId` | `src/Meitou.Game/Host/SteamSession.cs` | Steam app ID (set by the launcher on Windows and Linux). |
+| `MEITOU_STEAM_API_PATH` | `src/Meitou.Game/Host/SteamApiLibrary.cs` | Linux: the Steamworks SDK's `libsteam_api.so` or its folder, tried after a copy beside the executable ([launcher](https://github.com/VlcekM/MeitouClient/blob/master/docs/launcher.md#linux-steam-api-library)). |
 | `SteamGameId` | launcher only | Set for the Steam overlay; not read by game code. |
 | `XDG_CONFIG_HOME`, `XDG_DATA_HOME`, `XDG_DATA_DIRS` | `src/Meitou.Core/Content/GameInstallSources.cs` | Linux/macOS install lookup and `meitou/config.json` path. |
 | `MTL_CAPTURE_ENABLED` | macOS Metal framework | Enables Metal GPU capture (triggered by `Ctrl+/` per game usage text). |
@@ -349,7 +413,7 @@ All environment variables starting with `MEITOU_` are automatically recorded in 
 | `MEITOU_LOD_DEBUG` | `src/Meitou.Game/Rendering/Objects/WorldObjectRenderer.cs` | `1`: tints objects by LOD level; `2`: wireframe tinted by LOD level. |
 | `MEITOU_FOLIAGE_RANGE` | `src/Meitou.Game/Rendering/Foliage/FoliageRenderer.cs` | Initial foliage range for offscreen tests. |
 | `MEITOU_GRASS_RANGE` | `src/Meitou.Game/Rendering/Foliage/FoliageRenderer.cs` | Initial grass range for offscreen tests. |
-| `MEITOU_GPU` | `src/Meitou.Game/Rendering/Gpu/Core/GpuChoice.cs` | Same as `--gpu` (the CLI flag wins); overrides the Graphics card setting. |
+| `MEITOU_GPU` | `src/Meitou.Game/Rendering/Gpu/Core/GpuChoice.cs` | As `--gpu` (which wins); wins over the Graphics card setting. |
 | `MEITOU_FORCE_INTEGRATED` | `src/Meitou.Game/Rendering/Gpu/Core/VulkanDevice.cs` | `1`: forces integrated-GPU budgets on any graphics card. |
 | `MEITOU_VRAM_BUDGET_MB` | `src/Meitou.Game/Rendering/Gpu/Core/VulkanDevice.cs` | Caps reported VRAM (for testing the memory guard). |
 | `MEITOU_VK_VALIDATION` | `src/Meitou.Game/Rendering/Gpu/Core/VulkanDeviceOptions.cs` | Vulkan validation layers: `1` = standard, `sync` = +synchronization, `gpu` = +GPU-assisted, `0` = off. |
@@ -360,7 +424,7 @@ All environment variables starting with `MEITOU_` are automatically recorded in 
 | `MEITOU_DIAG_NO_GROW` | `src/Meitou.Game/Rendering/Gpu/FrameLoop.cs` | `1`: diagnostic (issue #319) - prevents terrain layer arrays and grass buffers from growing. |
 | `MEITOU_DIAG_FAULT` | `src/Meitou.Game/Rendering/Gpu/Core/DeviceFault.cs` | `1`: diagnostic (issue #319) - tracks GPU addresses (`VK_EXT_device_address_binding_report`) and pass markers for device-lost crash reports, and logs freed character texture accesses (`diagnostic #319:`). |
 | `MEITOU_VRAM_GUARD` | `src/Meitou.Game/Rendering/Frame/WorldGpuBuilder.cs`, `MetalGameLoop.cs` | `0`: disables the VRAM pressure guard (enabled by default). |
-| `MEITOU_DATA_DIR` | `src/Meitou.Core/Content/DataFolder.cs` | Meitou's data folder: saves, photo presets, camera shots, and caches (default `%LOCALAPPDATA%\Meitou`); the launcher sets it to the install folder ([launcher](https://github.com/VlcekM/MeitouClient/blob/master/docs/launcher.md#data-folder)). Ignored unless a fully qualified path. |
+| `MEITOU_DATA_DIR` | `src/Meitou.Core/Content/DataFolder.cs` | Meitou's data folder: saves, photo presets, camera shots and the caches (default `%LOCALAPPDATA%\Meitou`); the launcher sets it to the install folder ([launcher](https://github.com/VlcekM/MeitouClient/blob/master/docs/launcher.md#data-folder)). Ignored unless a fully qualified path. |
 | `MEITOU_OBJECT_LOD_CACHE` | `src/Meitou.Game/Rendering/Objects/ObjectLodGen.cs` | Custom folder for the object LOD cache (default under `%LOCALAPPDATA%\Meitou`). |
 | `MEITOU_CHARACTER_LOD_CACHE` | `src/Meitou.Game/Rendering/Characters/CharacterContent.cs` | Custom folder for the character LOD cache. |
 | `MEITOU_IMPOSTOR_CACHE` | `src/Meitou.Game/Rendering/Impostors/ImpostorCache.cs` | Custom folder for the impostor cache. |
@@ -383,13 +447,13 @@ All environment variables starting with `MEITOU_` are automatically recorded in 
 | `MEITOU_NO_ALIAS` | `src/Meitou.Game/Rendering/Gpu/Core/TransientImagePool.cs` | `1`: disables transient render-target memory aliasing. |
 | `MEITOU_SHADER_DIR` | `src/Meitou.Game/Rendering/Gpu/Shaders/ShaderOverrides.cs` | Folder to dump and hot-override GLSL shader sources at startup. |
 | `MEITOU_SKY_FIRST` | `src/Meitou.Game/Rendering/Frame/WorldFrame.Draw.cs` | `1`: draws the sky before opaque geometry instead of behind it (A/B test). |
-| `MEITOU_STUDIO_DEBUG` | `src/Meitou.Game/Rendering/Characters/CharacterShaders.cs`, `src/Meitou.Game/Rendering/Objects/BuildingLodShaders.cs` | `1`: visualizes studio/portrait lighting shadow and sky terms as colors. |
+| `MEITOU_STUDIO_DEBUG` | `src/Meitou.Game/Rendering/Characters/CharacterShaders.cs`, `src/Meitou.Game/Rendering/Objects/BuildingLodShaders.cs` | `1`: visualizes studio/portrait lighting shadow and sky terms as colours. |
 | `MEITOU_SUN_MAP_CACHE` | `src/Meitou.Game/Rendering/Gi/TracedSunCache.cs` | `0`: disables caching of static traced sun-map texels (A/B test). |
 | `MEITOU_SUN_MAP_SPREAD` | `src/Meitou.Game/Rendering/Shadows/ShadowPass.Meitou.cs` | `0`: updates every traced sun-map layer every frame instead of spreading updates (A/B test). |
-| `MEITOU_TERRAIN_RESOLVE` | `src/Meitou.Game/Rendering/Post/PostProcess.TerrainResolve.cs` | `0`: draws terrain patches twice instead of resolving terrain color in a post pass (A/B test). |
+| `MEITOU_TERRAIN_RESOLVE` | `src/Meitou.Game/Rendering/Post/PostProcess.TerrainResolve.cs` | `0`: draws terrain patches twice instead of resolving terrain colour in a post pass (A/B test). |
 | `MEITOU_TITLE_AMBUSH` | `src/Meitou.Game/Title/TitleAmbush.cs` | `1`: forces the rare title-screen ambush event; `0`: disables it (unset rolls 1 in 5000). |
-| `MEITOU_TERRAIN_RELIEF_PASS` | `src/Meitou.Game/Rendering/Terrain/TerrainLateColour.cs` | `0`: ground parallax marches in the terrain resolve instead of its own pass (A/B test). |
-| `MEITOU_TERRAIN_PREPASS_DEPTH` | `src/Meitou.Game/Rendering/Terrain/TerrainLateColour.cs` | `1`/`0`: terrain resolve prepass writes depth from fragment `z`, or leaves the rasterizer's (default on for macOS; A/B test). |
+| `MEITOU_TERRAIN_RELIEF_PASS` | `src/Meitou.Game/Rendering/Terrain/TerrainLateColour.cs` | `0`: the ground parallax marches in the terrain's resolve instead of a pass of its own (A/B). |
+| `MEITOU_TERRAIN_PREPASS_DEPTH` | `src/Meitou.Game/Rendering/Terrain/TerrainLateColour.cs` | `1`/`0`: the terrain resolve's prepass writes its depth from the fragment's z, or leaves the rasteriser's (default: on for macOS; A/B). |
 | `MEITOU_TERRAIN_NO_NORMAL` | `src/Meitou.Game/Host/MetalGameLoop.cs` | `1`/`true`: uses a terrain shader without normal maps (A/B test; fixed before first draw). |
 | `MEITOU_METAL_GPU_BUDGET_MB` | `src/Meitou.Game/Host/MetalGameLoop.cs` | Metal VRAM budget in MB (default: 1/3 of Mac RAM in 256 MB steps, `5120..10240`, capped by Metal's recommended working set). Set by launcher unless Auto; overridden by `--metal-gpu-budget`. |
 | `MEITOU_METAL_NO_TAA` | `Host/MetalGameLoop.cs` | `1`/`true`: disables Metal upscaler/TAA (no jitter or temporal resolve; diagnostic). Keeps saved render resolution in fullscreen. |
@@ -403,10 +467,10 @@ All environment variables starting with `MEITOU_` are automatically recorded in 
 | `MEITOU_METAL_NO_TERRAIN_TEXTURES` | `Host/MetalGameLoop.cs` | `1`: disables terrain textures on Metal (prints a notice). |
 | `MEITOU_METAL_NO_PARTICLES` | `Host/MetalGameLoop.cs` | `1`: disables weather particles on Metal. |
 | `MEITOU_METAL_GROUND_RELIEF` | `Host/MetalGameLoop.cs` | `0`/`false`: disables ground parallax relief on Metal. |
-| `MEITOU_METAL_GI_LOG` | `src/Meitou.Game/Rendering/Metal/Gi/MetalProbeGi.cs` | `1`: logs Metal probes and traced scene every 600 updates. |
+| `MEITOU_METAL_GI_LOG` | `src/Meitou.Game/Rendering/Metal/Gi/MetalProbeGi.cs` | `1`: logs the Metal probes and traced scene every 600 updates. |
 | `MEITOU_METAL_NO_GRASS` | `Host/MetalGameLoop.cs` | `1`: disables grass blades on Metal. |
 | `MEITOU_METAL_NO_FOLIAGE_MESHES` | `Host/MetalGameLoop.cs` | `1`: disables foliage meshes on Metal (keeps grass). |
-| `MEITOU_METAL_GPU_CULL` | `Rendering/Foliage/MetalGpuCull.cs` (read by `MetalGameLoop.cs`, `MetalFrame.cs`, `FoliageRenderer.cs`) | GPU foliage culling is the default on Metal; `0`/`false` switches to CPU culling. |
+| `MEITOU_METAL_GPU_CULL` | `Rendering/Foliage/MetalGpuCull.cs` (read by `MetalGameLoop.cs`, `MetalFrame.cs`, `FoliageRenderer.cs`) | GPU foliage culling is the default on Metal; `0`/`false`: the CPU cull. |
 | `MEITOU_METAL_CPU_CULL` | `Rendering/Foliage/MetalGpuCull.cs` | `1`: forces CPU foliage culling over GPU culling. |
 | `MEITOU_METAL_TRACE` | `Host/MetalGameLoop.cs`, `MetalPipelines.cs` | `1`: traces the Metal frame loop plus pipeline state and shader library compile times. |
 | `MEITOU_METAL_NO_BUILDINGS` | `Host/MetalGameLoop.cs` | `1`: skips runtime building, ground-item, and lamp updates (freeze diagnostic). |
