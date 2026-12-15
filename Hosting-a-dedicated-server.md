@@ -123,8 +123,111 @@ A typo, unknown key or wrong value type stops the server at start with exit code
 * **Host** privileges include manual saves and loads. Set the same secret `MEITOU_HOST_TOKEN` on the server and your own client. In Docker, pass `-e MEITOU_HOST_TOKEN` before the image name. Connect with `MeitouClient.exe --connect your-server-address:27015`.
 * **Invite only** is enabled by creating `multiplayer/allowlist.txt` in the server data folder (`/data` in Docker). Add one player ID per line. Anyone refused sees their ID and can send it to you.
 * **Web administration** is enabled by setting `MEITOU_ADMIN_PASSWORD` and `--admin-port 8080` (or `adminPort` in `meitou.server.json`). Open `http://127.0.0.1:8080/` and sign in as `admin` with that password. It provides a live player map, chat, server console, save/load controls and searchable character history (`characters.sqlite3`). HTTP Basic sends credentials in clear text: keep the default `127.0.0.1` bind and use an SSH tunnel for remote access, or in Docker use `--admin-bind 0.0.0.0` with `-p 127.0.0.1:8080:8080`. Dedicated servers ignore the file control channel (`MEITOU_CONTROL_DIR`).
-* **Source RCON** is enabled by setting `MEITOU_RCON_PASSWORD` and `--rcon-port <port>` (or `rconPort`). It binds to `127.0.0.1` by default (`--rcon-bind` changes it; Source RCON sends passwords in plaintext, so expose it only over loopback, SSH tunnel or VPN). Works with standard clients (`mcrcon`, `rcon-cli`, game-server panels) and supports `help`, `status`, `players`, `bans`, `saves`, `say`, `kick`, `ban`, `unban`, `mute`, `unmute`, `unstuck`, `save`, `load` and `stop`.
+* **Source RCON** is enabled by setting `MEITOU_RCON_PASSWORD` and `--rcon-port <port>` (or `rconPort`). It binds to `127.0.0.1` by default (`--rcon-bind` changes it; Source RCON sends passwords in plaintext, so expose it only over loopback, SSH tunnel or VPN). Works with standard clients (`mcrcon`, `rcon-cli`, game-server panels). Every command is listed under [Console and RCON commands](#console-and-rcon-commands).
 
 > **Save before stopping.** By default the server rotates three autosaves every 10 minutes of unpaused play. `docker stop` does not save. Use **Host > Save**, the web console, or RCON `stop` (which saves as `shutdown` and exits cleanly) first.
 >
 > **Clans are experimental.** Expect rough edges; keep backups of the `save` folder.
+
+## Console and RCON commands
+
+The web administration page's **Console** and Source RCON run the same commands. Type `help` for the list, or `help <command>` for one command's usage.
+
+* Up to 8 RCON connections at a time; an idle one is closed after 5 minutes.
+* Five wrong passwords lock that IP address out for 5 minutes.
+* Cheats and world edits apply at once, also while the server is paused, and each one is recorded in the web administration's character history as an `Admin` entry with the command line.
+
+### Naming players, characters and places
+
+| Placeholder | What to type |
+| --- | --- |
+| `<player>` | An identity (`key_...` or `steam_...`, shown by `players`) or an unambiguous player name. Put names with spaces in quotes. |
+| `<who>` | `<player>` for the characters that player has selected, `<player> --char <name>` for one of their characters, `<player> --all` for all of them, or `--id <c:slot.gen>` for any character (ids come from `characters`). |
+| `<place>` | `<x> <z>` coordinates, a town's number or name (from `towns`), or `@<player>` for that player's lead character. |
+| `"<item>"`, `"<record>"`, `"<building>"` | The record's id, its name in any case, or part of its name (the shortest matching name wins). Put names with spaces in quotes. |
+
+After a load, a player can be named only once they have joined again. A clan still creating its first character cannot be targeted until it is done.
+
+### Server and saves
+
+| Command | What it does |
+| --- | --- |
+| `help [command]` | List the commands, or show one command's usage. |
+| `status [--json]` | Server version, connected players, game day and clock, pause state. |
+| `players [--json]` | Every seat with its identity, faction, ping and mute state. |
+| `saves [--json]` | The saves on the server. |
+| `save [name]` | Save the world (default `quicksave`) and wait until it is written. |
+| `load [name]` | Load a save (default `quicksave`). |
+| `stop` | Save the world as `shutdown` and exit cleanly. |
+
+### Moderation
+
+| Command | What it does |
+| --- | --- |
+| `say <text...>` | Announce the text to every player in chat and on screen. |
+| `kick <player>` | Disconnect a player and refuse their joins for 10 minutes. |
+| `ban <player> <minutes\|0> [reason...]` | Ban a player for that many minutes (`0`: permanently). |
+| `unban <player>` | Lift a ban. |
+| `bans [search] [--json]` | List the active bans, optionally only those matching the text. |
+| `mute <player>`, `unmute <player>` | Mute or unmute a player in chat. |
+| `unstuck <player> [character\|--all]` | Move the player's selected, named or all living characters to the nearest safe walkable spot outside other players' towns. |
+| `restartclan <player>` | Clans only: restart the player in a new clan, as their own Restart does. A clan they were alone in is dissolved. |
+
+### Characters
+
+| Command | What it does |
+| --- | --- |
+| `characters <player>` | List a player's characters: id, name, state and position. |
+| `heal <who> [--limbs]` | Heal characters. `--limbs` gives lost limbs back. |
+| `resuscitate <who>` | Bring dead characters back to life. |
+| `kill <who>` | Kill characters. |
+| `kill --radius <m> <place> [--animals]` | Kill everyone within the radius (at most 2000 m) except player characters. Animals only with `--animals`. |
+| `ko <who> [seconds]` | Knock characters out (default 30 seconds). |
+| `wake <who>` | Wake knocked-out characters. |
+| `remove <who>` | Take characters out of the world at once, living or dead, with what they carry. |
+| `maxstats <who>` | Set every stat to 100. |
+| `setstat <who> <stat> <value>` | Set one stat, for example `strength`, `toughness` or `dexterity`. |
+| `hunger <who> <1-300>` | Set hunger. |
+| `damage <who> <cut>` | Deal that much cut damage to a random body part. |
+| `removelimb <who> [part id]` | Sever a limb, or every limb without a part id. Prosthetics are dropped. |
+| `strip <who> [--backpack]` | Take the characters' items away. `--backpack` takes only the backpack's contents. |
+| `bounties <who>` | Clear the characters' bounties. |
+| `tp <who> <place>` | Teleport characters. |
+| `give <who> "<item>" [qty] [quality] [--equip]` | Give each character the items (quantity 1 to 1000, quality 0 to 100). `--equip` wears one, and fits a robotic limb onto the stump of its slot (use `removelimb` first). |
+| `recruit <player> --id <c:slot.gen>` | The character joins the player's faction and squad. Refused with the game's own reason when it cannot. |
+| `spawn "<record>" <place> [--count <n>] [--faction <id\|name\|hostile> \| --player <player>]` | Spawn a character, animal or squad template, in the record's own faction by default. `hostile` ones attack; with `--player` they join that player's squads. |
+
+### Factions
+
+| Command | What it does |
+| --- | --- |
+| `money <player> [delta]` | Add cats to the player's faction, or take them with a negative number. Without a number it shows the purse. |
+| `research <player> all\|reset\|"<tech>" [--forget]` | Finish all research, reset it, or finish one technology (`--forget` forgets it instead). |
+| `cheat <player> <switch> <on\|off>` | Switch a cheat on or off for the player's faction: `stats1000`, `autoheal`, `gigachad`, `onepunch`, `nostumble`, or `guard [--radius <m>] [--animals]`. |
+| `relation <faction> <other\|all> [value]` | Show the relation between two factions, or set it both ways (-100 to 100). |
+
+### World
+
+| Command | What it does |
+| --- | --- |
+| `time <hh:mm>\|+<hours>` | Move the clock forward to the next `hh:mm`, or by a number of hours. It never moves back. |
+| `speed <pause\|0.25-10\|auto>` | Hold the game speed over every vote and over `--pause-when-empty`. `auto` gives it back to the votes at 1x. Not saved. |
+| `weather-sim <none\|dust\|acid\|off>` | What the simulation treats as the weather everywhere. `off` returns to the normal schedule. |
+| `damagemult <0-100>` | The global damage multiplier. |
+| `explode <place> [--level <1-5\|name>]` | A debug blast that hits everyone around the point, player squads too. |
+| `drop "<item>" <place> [--qty <n>] [--quality <n>]` | Lay items on the ground (quantity 1 to 1000, quality 0 to 100). |
+| `containers <place> [--radius <m>]` | List up to 50 containers within the radius (default 50 m): id, name, owner and distance. |
+| `put <container id> "<item>" [--qty <n>]` | Put items into a container (ids from `containers`). |
+
+### Towns and property
+
+| Command | What it does |
+| --- | --- |
+| `towns [text]` | List towns and outposts with number, name, owner and position, optionally only those whose name contains the text. |
+| `property <building id\|town number\|outpost name> <player>` | Give a house, an outpost building or a whole outpost to the player's faction. Refused while an offer, sale or reclaim holds it. |
+| `reclaim <house id>` | Reclaim one town house for its town by eminent domain. The town pays the holder the compensation after the server's `reclaimNotice`. |
+| `reclaim --player <player\|clan> [town] [--list]` | The same for every town house that player's faction holds, in one town when named. `--list` only lists them with ids and compensations. |
+| `ruin <house id>` | Make a town house that no player holds a ruin again (reclaim it first). |
+| `respawnvendor <town>` | With `vendorRespawn` on: the town's shops that lost their vendor get a new one now instead of after a game day. |
+| `build "<building>" <x> <z> --player <player> [--yaw <deg>]` | Place a finished building owned by the player's faction. |
+| `unbuild <building id>` | Remove a player-built building and what is mounted in it, without a refund. |
