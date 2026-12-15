@@ -27,6 +27,10 @@ Quick answers to the questions players ask most about MeitouClient.
 - [Pictures](#pictures)
   - [Where do my screenshots go?](#where-do-my-screenshots-go)
   - [Where do my photo mode pictures go?](#where-do-my-photo-mode-pictures-go)
+- [Mods](#mods)
+  - [Is MeitouClient compatible with RE_Kenshi?](#is-meitouclient-compatible-with-re_kenshi)
+  - [Can I still use mods that need RE_Kenshi?](#can-i-still-use-mods-that-need-re_kenshi)
+  - [Do I need to uninstall RE_Kenshi?](#do-i-need-to-uninstall-re_kenshi)
 
 ---
 
@@ -179,6 +183,26 @@ Screenshots taken with F8 or Print Screen go to the `_screens` folder inside you
 ### Where do my photo mode pictures go?
 
 To the `Meitou` folder inside your Pictures folder. The **Gallery** button in photo mode opens it.
+
+---
+
+## Mods
+
+### Is MeitouClient compatible with RE_Kenshi?
+
+No. RE_Kenshi works by changing the original Kenshi program while it runs. MeitouClient is a separate program written from scratch, so RE_Kenshi and its plugins have nothing in it to change.
+
+---
+
+### Can I still use mods that need RE_Kenshi?
+
+Often, yes. The mod's items, characters, textures and other content still load; only its plugin, the part that needs RE_Kenshi, does not run. Some plugins' features are already built into MeitouClient, and some plugins have a MeitouClient version on the Steam Workshop. The launcher's **Mods** page shows a **Get the port** button for those, and a **Request it** button for plugins that have neither.
+
+---
+
+### Do I need to uninstall RE_Kenshi?
+
+No. MeitouClient ignores it. Keep it if you still play the original Kenshi.
 
 ---
 
