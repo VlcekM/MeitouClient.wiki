@@ -2,6 +2,9 @@ Quick answers to the questions players ask most about MeitouClient.
 
 ## Contents
 
+- [Getting started](#getting-started)
+  - [How do I install MeitouClient?](#how-do-i-install-meitouclient)
+  - [Which version should I play?](#which-version-should-i-play)
 - [Saves](#saves)
   - [Where are my saves?](#where-are-my-saves)
   - [Can I play my saves from the original Kenshi?](#can-i-play-my-saves-from-the-original-kenshi)
@@ -16,6 +19,30 @@ Quick answers to the questions players ask most about MeitouClient.
 - [Mods](#mods)
   - [Is MeitouClient compatible with RE_Kenshi?](#is-meitouclient-compatible-with-re_kenshi)
   - [Can I still use mods that need RE_Kenshi?](#can-i-still-use-mods-that-need-re_kenshi)
+
+---
+
+## Getting started
+
+### How do I install MeitouClient?
+
+You need your own copy of Kenshi installed first, from Steam, GOG or elsewhere. MeitouClient does not include the game's data.
+
+1. Go to [meitou.kenshi.wiki](https://meitou.kenshi.wiki/) and download the launcher for your system: the Setup `.exe` for Windows, the AppImage for Linux, or the `.pkg` for macOS.
+2. Run it. On first start it asks for two folders: where to install MeitouClient, and where Kenshi is. It usually finds Kenshi by itself; if not, press **Find**, or **Browse** to the folder that holds Kenshi's `data` folder. Press **Continue**.
+3. Press **Install latest** at the bottom of the launcher, wait for the download, then press **Play**.
+
+Your mods, saves and Kenshi install stay where they are. The launcher picks up the mods in Kenshi's `mods` folder and your Steam Workshop mods, and your original saves show up in the game's load list.
+
+On macOS the packages are not signed yet, so macOS warns about them. Right-click the file and choose **Open**, then allow it in **System Settings**, **Privacy & Security** if macOS still asks.
+
+---
+
+### Which version should I play?
+
+The newest stable version, which is what the launcher installs unless you change it. When a newer one comes out, the launcher offers to install it next to the Play button. The launcher keeps itself up to date too.
+
+Nightly builds come out almost every day with the newest fixes, but nobody has tested them yet: they can crash or damage your saves. To try them, tick **Nightly builds** next to the Play button. Keep a copy of your saves first.
 
 ---
 
@@ -119,4 +146,4 @@ Often, yes. The mod's items, characters, textures and other content still load; 
 
 ---
 
-These answers were checked against MeitouClient 0.27.1 (nightly of 9 December 2026).
+These answers were checked against MeitouClient 0.27.1 (nightly of 9 December 2026). Getting started was checked against Meitou Launcher 1.26.2 and MeitouClient 0.30.2.
