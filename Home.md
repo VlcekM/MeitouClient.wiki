@@ -1,6 +1,6 @@
 Welcome to the MeitouClient wiki!
 
-- [Frequently asked questions](Frequently-asked-questions): Commonly asked questions such as how to install and which version to play, where to find your saves, logs, settings, screenshots and photos, how to report a bug, and RE_Kenshi mods.
+- [Frequently asked questions](Frequently-asked-questions): Commonly asked questions such as how to install and which version to play, how multiplayer works and how to host or join, where to find your saves, logs, settings, screenshots and photos, how to report a bug, and RE_Kenshi mods.
 - [Hosting a dedicated server](Hosting-a-dedicated-server) covers setup, joining, server rules, the meitou.server.json file, how clans play, access and saves.
 - [Environment variables and flags](Environment-variables-and-flags): Command-line options and environment variables for the game, viewer, tools, and launcher.
 - [Writing code mods](Writing-code-mods): Step-by-step guide to creating, packaging, and testing C# code mods.
