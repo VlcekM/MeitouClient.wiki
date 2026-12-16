@@ -7,7 +7,7 @@ Three plugins are actively maintained today, each targeting a different range of
 | Plugin | Version | Supported Blender versions | Tested in |
 |---|---|---|---|
 | [Ragnarking's kenshi_io_blender5](https://github.com/Ragnarking/kenshi_io_blender5/releases/tag/v1.4.0) | 1.4.0 | 4.4 and later | 5.2.3 |
-| [Lucius64's Kenshi IO Tools](https://github.com/Lucius64/kenshi_io_blender) | 1.3.2 | 2.79, 2.80, 3.6, and 4.2 to 4.5 | 4.5.16 |
+| [Lucius64's Kenshi IO Tools](https://github.com/Lucius64/kenshi_io_blender) | 1.3.3 | 2.79 to 5.3 (the 1.3.3 extension package needs 4.4 or later) | 4.5.16 (1.3.2) and 5.3.1 (1.3.3) |
 | [Kindrad's Kenshi_IO_Continued](https://codeberg.org/Kindrad/Kenshi_IO_Continued) | 2024.8.21 | 3.3 to 4.0 | 3.6.23 and 4.0.2 |
 
 Skip Lo-Fi's original 2.79/2.80 plugin from the Lo-Fi forums. It is outdated and was not tested; use one of the three above instead.
@@ -27,8 +27,8 @@ Re-exporting existing base-game animations introduces rotation drift on fast mot
 
 [Kenshi IO Tools on GitHub](https://github.com/Lucius64/kenshi_io_blender)
 
-- Fails to enable in Blender 5 (confirmed in 5.2, also reported in 5.1).
-- Crashed Blender 5 out of 6 times when exporting a small multi-part model.
+- Version 1.3.3 (December 2026) added Blender 5.3 support. In a quick check it enabled in Blender 5.3.1 and exported four base-game meshes, including the male human mesh, that re-imported with the same faces.
+- Version 1.3.2 failed to enable in Blender 5.1 and 5.2, and crashed Blender 5 out of 6 times when exporting a small multi-part model. That crash has not been rechecked on 1.3.3.
 - Use the same import settings as Ragnarking's plugin above (**Merge vertices** off, **Create materials** on).
 
 ## Kindrad's Kenshi_IO_Continued

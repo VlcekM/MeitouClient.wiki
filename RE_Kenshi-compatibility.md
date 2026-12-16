@@ -15,7 +15,7 @@ If a plugin is neither built in nor ported, the launcher shows a **Request it** 
 
 Starting with v0.22.1, Meitou no longer bundles RE_Kenshi ports or hosts them in the main repository. Every port is published as its own Steam Workshop mod by whoever maintains it, including ports written by Meitou contributors. Meitou keeps a curated table of built-in mods and endorsed ports in [`src/Meitou.Core/Content/CoveredMods.cs`](https://github.com/VlcekM/MeitouClient/blob/master/src/Meitou.Core/Content/CoveredMods.cs) (`CoveredMods.Endorsed`), and the launcher surfaces them automatically on the Mods page. The compatibility policy is documented in [`docs/formats/rekenshi.md`](https://github.com/VlcekM/MeitouClient/blob/master/docs/formats/rekenshi.md).
 
-In launcher v1.15.0 and newer, clicking **Subscribe** subscribes and downloads the port through Steam in one click on Windows (Steam version of Kenshi) and macOS. On other setups, or if Steam cannot handle it automatically, the launcher opens the Workshop page in your browser.
+In launcher v1.15.0 and newer, clicking **Subscribe** subscribes and downloads the port through Steam in one click on Windows (Steam version of Kenshi) and macOS. On other setups, or if Steam cannot handle it automatically, the launcher opens the Workshop page in your browser. The **Get missing ports** button on the Mods page does the same for every RE_Kenshi mod in your list whose port you do not have yet.
 
 **Upgrading Proving Grounds from v0.22.0:** v0.22.0 shipped a built-in port. On v0.22.1 and later, subscribe to [[Meitou] Proving Grounds](https://steamcommunity.com/sharedfiles/filedetails/?id=3841575072) and place it below the original mod in your load order.
 

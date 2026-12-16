@@ -2,7 +2,7 @@ Meitou runs standard Kenshi mods (`.mod` data, textures, meshes) out of the box.
 
 This page walks through creating, packaging, and testing a code mod. For a full list of engine hooks, see [Code mod hooks](Code-mod-hooks). For making characters act via custom AI goals, jobs, and orders, see [AI goals and orders](AI-goals-and-orders). The engine-level contract is documented in [`docs/modding.md`](https://github.com/VlcekM/MeitouClient/blob/master/docs/modding.md).
 
-- **Current code-mod API version:** **9** (API 9 adds networked commands and snapshot extras for multiplayer, API 8 adds container sections, item slots in mod windows, item picker categories and production holds, API 7 adds the native Meitou HUD (`c.MeitouUi`), API 6 adds map patches, API 5 adds terrain patches, API 4 adds carriers, moving meshes, generated sounds, world objects, mod windows, and console commands, API 3 adds [AI goals and orders](AI-goals-and-orders), and API 2 adds mod dependencies and version ranges). API 1 through 8 mods still load; see [Moving from API 1 or 2](AI-goals-and-orders#moving-from-api-1-or-2) if you used removed hooks.
+- **Current code-mod API version:** **10** (API 10 adds mod-fired shots and turret rules for a mod's own guns, `DrawTurret`, and container section rules asked about a container's main grid, API 9 adds networked commands and snapshot extras for multiplayer, API 8 adds container sections, item slots in mod windows, item picker categories and production holds, API 7 adds the native Meitou HUD (`c.MeitouUi`), API 6 adds map patches, API 5 adds terrain patches, API 4 adds carriers, moving meshes, generated sounds, world objects, mod windows, and console commands, API 3 adds [AI goals and orders](AI-goals-and-orders), and API 2 adds mod dependencies and version ranges). API 1 through 9 mods still load; see [Moving from API 1 or 2](AI-goals-and-orders#moving-from-api-1-or-2) if you used removed hooks.
 - BepInEx is not supported. For RE_Kenshi plugins, see [RE_Kenshi compatibility](RE_Kenshi-compatibility).
 
 ## A code mod in five minutes
@@ -77,7 +77,7 @@ This page walks through creating, packaging, and testing a code mod. For a full 
 | --- | --- |
 | `id` | Unique mod identifier: ASCII letters, digits, `.`, `_`, or `-`, starting with a letter or digit, up to 64 characters. Used for save data, your Harmony instance, and logs. Never change it after release, or players will lose their saved mod data. |
 | `version` | Optional (API 2+). [SemVer](https://semver.org/) version string (e.g. `1.2.0`), checked by other mods' version ranges. |
-| `apiVersion` | Target code-mod API version: `1` through `9`. Set this to the lowest version that includes the hooks your mod uses (`3` for [AI goals and orders](AI-goals-and-orders), `4` for carriers/meshes/sounds/world objects/windows/console commands, `5` for terrain patches, `6` for map patches, `7` for the Meitou HUD, `8` for container sections/item slots/item picker categories/production holds, `9` for networked commands and snapshot extras). If the game does not support it, the mod is refused with a clear message. |
+| `apiVersion` | Target code-mod API version: `1` through `10`. Set this to the lowest version that includes the hooks your mod uses (`3` for [AI goals and orders](AI-goals-and-orders), `4` for carriers/meshes/sounds/world objects/windows/console commands, `5` for terrain patches, `6` for map patches, `7` for the Meitou HUD, `8` for container sections/item slots/item picker categories/production holds, `9` for networked commands and snapshot extras, `10` for mod-fired shots, turret rules for mod guns and `DrawTurret`). If the game does not support it, the mod is refused with a clear message. |
 | `assemblies` | Your mod's DLL filenames in load order. Never include the game's own DLLs or dependency DLLs. |
 | `entry` | Full type name of your `IMod` class. Must have a public parameterless constructor. |
 | `dependencies` | Optional (API 2+). Other code mods your mod depends on, referenced by `id`. See [Depending on another mod](#depending-on-another-mod). |
@@ -219,6 +219,8 @@ Adds a button (and optional text input if `hasField: true`) to the F10 debug men
 ### Commands
 
 Create your own `SimCommand` record types, queue them via `c.Enqueue` (or a callback context's `Enqueue`), and process them in your system's `Inputs` phase.
+
+In multiplayer, a command queued on a joined player's game only reaches the server if you register it with `c.RegisterCommand<T>(name, codec, allow)` (API 9); see [Code mod hooks](Code-mod-hooks#commands-and-order-takers). A server and its players must run the same mods: each side fingerprints its load order, including every code mod's `meitou.json` and DLLs, and a player whose mods differ is refused with a list of what differs.
 
 ## Depending on another mod
 

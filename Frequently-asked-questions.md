@@ -98,15 +98,15 @@ It is safe to share: your user name is hidden in it and shows as `<username>`.
 
 ### How do I report a bug?
 
-Press the **FEEDBACK** button at the top right of the game screen. It can send a screenshot, your save and your logs for you. Tick `log.txt` in the form, since it is not ticked by default. If you report a bug another way, send `log.txt` from the version you were playing when it happened.
+Press the **FEEDBACK** button at the top right of the game screen. Choose whether it is a bug, a feature request or something else, and describe it. The form always sends `log.txt` and the other logs, and can add a screenshot and your save. Fill in your Discord name or GitHub account so the developers can ask you about it: a report they cannot follow up on may be closed. If you report a bug another way, send `log.txt` from the version you were playing when it happened.
 
-If you don't see the button, it may be turned off in the settings. It still shows while the Esc menu is open.
+If you don't see the button, it may be turned off in the settings. It still shows on the title screen and while the Esc menu is open.
 
 ---
 
 ### What are log_actions.txt and log_dialogue.txt? Why can't I find them?
 
-Two extra logs next to `log.txt`. `log_actions.txt` lists what characters set out to do, and `log_dialogue.txt` lists what characters said. The FEEDBACK form sends both with your report unless you untick them.
+Two extra logs next to `log.txt`. `log_actions.txt` lists what characters set out to do, and `log_dialogue.txt` lists what characters said. The FEEDBACK form always sends both with your report.
 
 `log_dialogue.txt` appears the first time a character says something in your game.
 
@@ -146,4 +146,4 @@ Often, yes. The mod's items, characters, textures and other content still load; 
 
 ---
 
-These answers were checked against MeitouClient 0.27.1 (nightly of 9 December 2026). Getting started was checked against Meitou Launcher 1.26.2 and MeitouClient 0.30.2.
+These answers were checked against MeitouClient 0.27.1 (nightly of 9 December 2026), and against the source of MeitouClient 0.33.0 and Meitou Launcher 1.26.2 on 16 December 2026.

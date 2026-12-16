@@ -46,11 +46,13 @@ Add these options after the Docker image name or at the end of the Windows comma
 | `--player-mode coop` or `clans` | `playerMode` | New worlds default to co-op. Omit this on an existing world to keep its mode. |
 | `--max-players 8` | `maxPlayers` | Limit simultaneous players. Choose 1 to 200, or 0 for unlimited (default). |
 | `--pause-when-empty` | `pauseWhenEmpty` | Stop time when everyone leaves. |
-| `--release-normal-speed on\|off` | `releaseNormalSpeed` | `on` (default) withdraws a player's non-forced 1x speed vote after 30 unpaused seconds while their faction is not in combat. |
+| `--release-normal-speed on\|off` | `releaseNormalSpeed` | `on` withdraws a player's non-forced 1x speed vote after 30 unpaused seconds while their faction is not in combat. `off` by default. |
 | `--freeze-offline` | `freezeOffline` | Pause a faction's characters and base activity when its last player leaves. |
 | `--no-offline-raids` | `noOfflineRaids` | Prevent NPC raids on offline factions and recall active raids. |
 | `--offline-cages-open` | `offlineCagesOpen` | An offline clan's locked cages, poles and peelers do not hold other clans' player characters. |
-| `--force-camera-leash` | `forceCameraLeash` | Keep each player's camera near their faction's characters. |
+| `--no-camera-leash` | `noCameraLeash` | Let players' cameras leave their faction's characters. By default each player's camera stays near them, whatever their own settings, and only admins' cameras roam freely. |
+| `--free-building-moves` | `freeBuildingMoves` | Let each player's building move tool follow their own *Limit building move distance* setting. By default the server limits every move to half the building's size. |
+| `--chat-local-radius 2250` | `chatLocalRadius` | How far a Local chat message carries from the speaker, in world units (`1` to `100000`, default `2250`, the camera leash's radius). |
 | `--mutual-war` | `mutualWar` | A war needs both factions to declare it. Until then they cannot attack, rob or cage each other. The host menu can switch it off. |
 | `--pvp-zone "Bast"` | `pvpZone` | Biome groups (comma-separated) where factions can fight and rob each other without a war and start none. `Bast` by default; `off` for none. |
 | `--interaction-time 0.5` | `interactionTime` | Scale how long lock picking and cutting locks or shackles take (`0.5` is half as long; `0.01` to `100`, default `1`). |
@@ -60,7 +62,7 @@ Add these options after the Docker image name or at the end of the Windows comma
 
 | Option | Config key | What it does |
 | --- | --- | --- |
-| `--learn-in-place` | `learnInPlace` | Blueprints are read where they lie, for the reader's faction, and never move. |
+| `--learn-in-place` | `learnInPlace` | Blueprints and map items are read where they lie, for the reader's faction, and never move. |
 | `--blueprint-recovery 7` | `blueprintRecovery` | An ordinary blueprint from a one-time loot site returns once in its container that many game days after its last copy anywhere was destroyed (`1` to `60`; `0` default, never). |
 | `--daily-restock` | `dailyRestock` | Traders restock 24 game hours after the first trade a player opens since their last restock. |
 | `--vendor-respawn` | `vendorRespawn` | A town shop whose vendor has been dead, caged or carried off for a game day gets a new one. |
@@ -72,6 +74,9 @@ Add these options after the Docker image name or at the end of the Windows comma
 | `--reclaim-notice 24` | `reclaimNotice` | Notice in game hours for eminent domain house reclaims and landlord lease notices (`0` to `2400`, default `24`; `0` is immediate). |
 | `--no-landlords` | `noLandlords` | Disable outpost house sales and transfers, eminent domain reclaims and house renting. Town-house sales stay. |
 | `--no-player-shops` | `noPlayerShops` | Turn off buying from and ordering at other players' shop counters. Faction barter stays. |
+| `--per-player-vendor-cats` | `perPlayerVendorCats` | Each player faction trades with its own share of a trader's money. By default all players share one purse, as in the original game. |
+| `--max-houses-per-town 3` | `maxHousesPerTown` | The most houses one player faction may own or rent in one town (`0` to `1000`; `0` default, no limit). |
+| `--no-meitou-limit` | `noMeitouLimit` | Allow more than one Meitou-grade weapon of the same kind, as in the original game. By default a second copy the world makes becomes Edge Type 3. |
 
 ### Administration, network and performance
 
@@ -83,9 +88,10 @@ Add these options after the Docker image name or at the end of the Windows comma
 | `--admin-bind 127.0.0.1` | `adminBind` | HTTP bind address for `--admin-port` (default `127.0.0.1`). |
 | `--rcon-port 27016` | `rconPort` | Enable Source RCON on this TCP port (`1` to `65535`; requires `MEITOU_RCON_PASSWORD`). |
 | `--rcon-bind 127.0.0.1` | `rconBind` | TCP bind address for `--rcon-port` (default `127.0.0.1`). |
-| `--send-ticks 2` | `sendTicks` | Simulation ticks between state updates sent to clients (default `2`, which is 15 Hz at the 30 Hz tick). |
-| `--nav-prebake towns` | `navPrebake` | Zones whose navmesh is loaded or built in the background from boot: `towns` (default), `all` (~20 GB RAM), or `none` (on demand). |
+| `--send-rate 15` | `sendRate` | State updates sent to clients per real second, at every game speed (default `15`). |
+| `--nav-prebake towns` | `navPrebake` | Zones whose navmesh is loaded or built in the background from boot: `towns` (default), `all` (~7.5 GB), or `none` (on demand). It stops at a third of the memory the server may use, dropping the zones unused the longest. |
 | `--nav-prebake-radius 0` | `navPrebakeRadius` | With `--nav-prebake towns`, also prebake land zones within this many zones of each town (default `0`). |
+| `--no-feedback-saves` | `noFeedbackSaves` | Refuse players' feedback saves, so a feedback report sent from this server never includes its save. |
 | `--ragdoll-proxy on\|off` | `ragdollProxy` | `on` (default) uses a lightweight proxy body for ragdolls on the server while clients simulate full ragdolls; `off` simulates full ragdolls on the server. |
 
 Switches are off by default unless noted above. See [Environment variables and flags](Environment-variables-and-flags) or [docs/launch-options.md](https://github.com/VlcekM/MeitouClient/blob/master/docs/launch-options.md) for all launch options.
@@ -122,7 +128,7 @@ A typo, unknown key or wrong value type stops the server at start with exit code
 * **Admins** can kick, mute, ban, pause a clan server, announce in chat (`/announce <text>` or `/say <text>`) and use cheats. Set `MEITOU_ADMIN_PASSWORD` on the server before launch. In Docker, pass `-e MEITOU_ADMIN_PASSWORD` before the image name to inherit it from your shell. Log in with **F10**, then open **Players** (or press **O**).
 * **Host** privileges include manual saves and loads. Set the same secret `MEITOU_HOST_TOKEN` on the server and your own client. In Docker, pass `-e MEITOU_HOST_TOKEN` before the image name. Connect with `MeitouClient.exe --connect your-server-address:27015`.
 * **Invite only** is enabled by creating `multiplayer/allowlist.txt` in the server data folder (`/data` in Docker). Add one player ID per line. Anyone refused sees their ID and can send it to you.
-* **Web administration** is enabled by setting `MEITOU_ADMIN_PASSWORD` and `--admin-port 8080` (or `adminPort` in `meitou.server.json`). Open `http://127.0.0.1:8080/` and sign in as `admin` with that password. It provides a live player map, chat, server console, save/load controls and searchable character history (`characters.sqlite3`). HTTP Basic sends credentials in clear text: keep the default `127.0.0.1` bind and use an SSH tunnel for remote access, or in Docker use `--admin-bind 0.0.0.0` with `-p 127.0.0.1:8080:8080`. Dedicated servers ignore the file control channel (`MEITOU_CONTROL_DIR`).
+* **Web administration** is enabled by setting `MEITOU_ADMIN_PASSWORD` and `--admin-port 8080` (or `adminPort` in `meitou.server.json`). Open `http://127.0.0.1:8080/` and sign in as `admin` with that password. It provides a live player map, chat, server console, save/load controls and searchable character history (`characters.sqlite3`). The map can also show the players' property: each player town, and each town where players own houses, listed with owners and buildings below the map. **Server load** charts the average tick time and the updates sent per second over the last 24 hours (the same figures the server writes to its log every 10 seconds, with a tick profile line by phase and system). HTTP Basic sends credentials in clear text: keep the default `127.0.0.1` bind and use an SSH tunnel for remote access, or in Docker use `--admin-bind 0.0.0.0` with `-p 127.0.0.1:8080:8080`. Dedicated servers ignore the file control channel (`MEITOU_CONTROL_DIR`).
 * **Source RCON** is enabled by setting `MEITOU_RCON_PASSWORD` and `--rcon-port <port>` (or `rconPort`). It binds to `127.0.0.1` by default (`--rcon-bind` changes it; Source RCON sends passwords in plaintext, so expose it only over loopback, SSH tunnel or VPN). Works with standard clients (`mcrcon`, `rcon-cli`, game-server panels). Every command is listed under [Console and RCON commands](#console-and-rcon-commands).
 
 > **Save before stopping.** By default the server rotates three autosaves every 10 minutes of unpaused play. `docker stop` does not save. Use **Host > Save**, the web console, or RCON `stop` (which saves as `shutdown` and exits cleanly) first.
@@ -227,6 +233,8 @@ After a load, a player can be named only once they have joined again. A clan sti
 | `property <building id\|town number\|outpost name> <player>` | Give a house, an outpost building or a whole outpost to the player's faction. Refused while an offer, sale or reclaim holds it. |
 | `reclaim <house id>` | Reclaim one town house for its town by eminent domain. The town pays the holder the compensation after the server's `reclaimNotice`. |
 | `reclaim --player <player\|clan> [town] [--list]` | The same for every town house that player's faction holds, in one town when named. `--list` only lists them with ids and compensations. |
+| `meitous` | List the tracked copies of Meitou-grade weapons: copy id, weapon, where it is, and for a player's copy the faction and its players. |
+| `returnmeitou <copy id>` | Return a copy to the pool: its kind is free again and its weapon becomes Edge Type 3, and its players are told. |
 | `ruin <house id>` | Make a town house that no player holds a ruin again (reclaim it first). |
 | `respawnvendor <town>` | With `vendorRespawn` on: the town's shops that lost their vendor get a new one now instead of after a game day. |
 | `build "<building>" <x> <z> --player <player> [--yaw <deg>]` | Place a finished building owned by the player's faction. |

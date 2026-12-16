@@ -1,6 +1,6 @@
 This guide explains how code mods make characters act: adding custom AI goals, adding jobs to a character's job list, and issuing direct orders. If you are new to code mods, start with [Writing code mods](Writing-code-mods); for other hooks, see [Code mod hooks](Code-mod-hooks). The full engine specification lives in [`docs/modding.md`](https://github.com/VlcekM/MeitouClient/blob/master/docs/modding.md#registration-surface) under "Chooser goals and jobs", "Mod jobs", and "Ordering characters".
 
-These APIs require **code-mod API 3 or higher** (the current engine API is **9**), so set `"apiVersion": 3` (or higher) in `meitou.json`. If you are updating a mod written for API 1 or 2, see [Moving from API 1 or 2](#moving-from-api-1-or-2).
+These APIs require **code-mod API 3 or higher** (the current engine API is **10**), so set `"apiVersion": 3` (or higher) in `meitou.json`. If you are updating a mod written for API 1 or 2, see [Moving from API 1 or 2](#moving-from-api-1-or-2).
 
 ## How characters choose
 
@@ -138,7 +138,11 @@ c.AddJobType(Sweep, "Sweeping");                 // in Initialize
 chooser.Jobs(GatherMod.Sweep, new SweepJobs());  // in IChooserOwner.Register
 ```
 
-`AddJobType(TaskType type, string name)` claims a task ID (1000+) under the same single-owner rule as goals. `name` is shown in the player's Jobs panel. Register its `IJobSource` handler with `chooser.Jobs(type, source)`.
+`AddJobType(TaskType type, string name)` claims a task ID (1000+) under the same single-owner rule as goals. `name` is shown in the player's Jobs panel. To show more on the job's row, use `AddJobType(type, name, label)`: `label` is a `Func<PermaJob, string?>` whose text appears after the name as `name: label` (it runs on the host thread while a tick may be in flight, so only read the job; return `null` to show the game's usual target text). Register its `IJobSource` handler with `chooser.Jobs(type, source)`.
+
+To add fallback work to a job type you do not own (a game job such as `TaskType.JobBuilder`, or another mod's job), register `chooser.JobWork(type, source)`. The type's own handler is always asked first; extra handlers are asked in registration order only when the earlier ones cannot run, and `Stop` goes only to the handler that started the task. Several mods can add work to the same type.
+
+To ask from your own code whether a job would run now, call `world.Decisions.JobCheck(world, slot, k)` from a serial phase. It asks the way the job pass does and starts nothing.
 
 To assign the job from a serial phase, add a `PermaJob` (from `Meitou.Simulation.Production`) to the character's job list (ordered highest priority first):
 `cold.Jobs.Add(new PermaJob(type, siteId))`
@@ -330,7 +334,7 @@ Once a platoon loads on-screen, its characters run their AI packages normally. T
 
 ## Moving from API 1 or 2
 
-Meitou now runs code-mod API 6 (the chooser surface arrived in API 3). Existing API 1 and 2 mods still load unchanged. If an older mod tries to call a hook that API 3 removed, it will not crash the game: as soon as the runtime attempts to bind the removed member (at load time, in a factory, or on first call), Meitou stops just that part, continues the game, and shows one notice for the session:
+Meitou now runs code-mod API 10 (the chooser surface arrived in API 3). Existing API 1 and 2 mods still load unchanged. If an older mod tries to call a hook that API 3 removed, it will not crash the game: as soon as the runtime attempts to bind the removed member (at load time, in a factory, or on first call), Meitou stops just that part, continues the game, and shows one notice for the session:
 
 ```
 Mod <mod> was built for another version of the game and needs an update; it is stopped and the rest of the game goes on.
@@ -355,4 +359,4 @@ Here is how to migrate removed hooks to API 3 and newer:
 | `PopulationSystem.PendingTalk`, `AnnouncementPatience`, `FirstAidSettings.AutoReach`, `Platoon.OrderCooldown`, `AiMind.CaptiveOffers`, `LockSystem.ReleaseTimeout` | Removed with no replacement. |
 | `ModHost.TryTakeFactoryNotice` | `CodeModFaults.TryTakeNotice`. |
 
-Player characters now evaluate mod goals too (via faction/race lists or autonomous squad packages). Update `meitou.json` to `"apiVersion": 3` (or higher if you use API 4 through 6 hooks) once you use the new API so older Meitou builds refuse it cleanly with a version message.
+Player characters now evaluate mod goals too (via faction/race lists or autonomous squad packages). Update `meitou.json` to `"apiVersion": 3` (or higher if you use API 4 through 10 hooks) once you use the new API so older Meitou builds refuse it cleanly with a version message.
