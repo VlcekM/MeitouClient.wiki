@@ -5,6 +5,12 @@ Quick answers to the questions players ask most about MeitouClient.
 - [Getting started](#getting-started)
   - [How do I install MeitouClient?](#how-do-i-install-meitouclient)
   - [Which version should I play?](#which-version-should-i-play)
+- [Multiplayer](#multiplayer)
+  - [Does MeitouClient have multiplayer? How does it work?](#does-meitouclient-have-multiplayer-how-does-it-work)
+  - [How do I host a game for my friends?](#how-do-i-host-a-game-for-my-friends)
+  - [How do I join a game?](#how-do-i-join-a-game)
+  - [Do we all need the same mods?](#do-we-all-need-the-same-mods)
+  - [How is this different from Anarchy's Kenshi Multiplayer mod?](#how-is-this-different-from-anarchys-kenshi-multiplayer-mod)
 - [Saves](#saves)
   - [Where are my saves?](#where-are-my-saves)
   - [Can I play my saves from the original Kenshi?](#can-i-play-my-saves-from-the-original-kenshi)
@@ -43,6 +49,58 @@ On macOS the packages are not signed yet, so macOS warns about them. Right-click
 The newest stable version, which is what the launcher installs unless you change it. When a newer one comes out, the launcher offers to install it next to the Play button. The launcher keeps itself up to date too.
 
 Nightly builds come out almost every day with the newest fixes, but nobody has tested them yet: they can crash or damage your saves. To try them, tick **Nightly builds** next to the Play button. Keep a copy of your saves first.
+
+---
+
+## Multiplayer
+
+### Does MeitouClient have multiplayer? How does it work?
+
+Yes. It is built into the game, so you don't need a mod. It is still experimental, so expect bugs, and keep a copy of any save you care about.
+
+One computer runs the world and everyone else connects to it. Every player needs their own copy of Kenshi and the same version of MeitouClient. There are two ways to play:
+
+- **Co-op:** everyone controls the same faction together, and anyone can pause.
+- **Clans:** each player gets a faction of their own, and friends can join the same one. Players vote on the game speed (the slowest vote wins), and only an admin can pause.
+
+For a world that keeps running when you are not playing, see [Hosting a dedicated server](Hosting-a-dedicated-server).
+
+---
+
+### How do I host a game for my friends?
+
+1. On the title screen, choose **Multiplayer (experimental)**, then **Host game**.
+2. Pick a save under **Game to host**, or **New game**. Saves from the original Kenshi work too.
+3. Choose **Co-op** or **Clans**, and under **Connection** choose how your friends reach you:
+   - **Steam** is the easiest if everyone plays the Steam copy of Kenshi. Nothing needs setting up on your router: your friends join you from their Steam friends list or an invite.
+   - **UDP** (or **TCP**) works with any copy of Kenshi. Friends join with your address and port (27015 by default). Over the internet, you need to forward that port on your router to your computer.
+4. Press **Host**. The game starts the server in the background and puts you in it.
+
+To save during the game, open the Esc menu and choose **Host menu**: it has the save and load buttons, the list of players, and the choice between co-op and clans. When you leave, the game saves the world and stops the server.
+
+---
+
+### How do I join a game?
+
+- **Steam:** start MeitouClient first, then right-click your friend in the Steam friends list and choose **Join Game**, or accept their invite.
+- **Address:** on the title screen, choose **Multiplayer (experimental)**, then **Join game**. Type the host's address and port (for example `203.0.113.5:27015`), or paste an invite link they sent you, and press **Join**. Servers you joined before are listed under **Recent servers**.
+
+The first time you open the Multiplayer window, it warns that multiplayer is still in development and asks you to choose a name. The other players see that name.
+
+---
+
+### Do we all need the same mods?
+
+Yes, and in the same load order. If your mods don't match the server's when you join, the game shows what differs. If the missing mods are on the Steam Workshop, one button downloads them, switches to the server's mod list just for that game, and joins. Your own mod list stays as it was. Mods that are not on the Workshop need copying by hand.
+
+---
+
+### How is this different from Anarchy's Kenshi Multiplayer mod?
+
+They are separate projects, and they can't connect to each other.
+
+- **Anarchy's mod** is a mod for the original Kenshi. You join its author's public servers, which hold up to 200 players in one shared world, with an account you create in the game.
+- **MeitouClient's multiplayer** is part of MeitouClient. You host your own games for friends, or run your own dedicated server. You can play any save, choose co-op or clans, and use any mods, as long as everyone uses the same ones.
 
 ---
 
