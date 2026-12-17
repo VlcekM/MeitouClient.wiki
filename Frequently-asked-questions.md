@@ -2,18 +2,19 @@ Quick answers to the questions players ask most about MeitouClient.
 
 ## Contents
 
+- [Most asked](#most-asked)
+  - [How to play MP?](#how-to-play-mp)
+  - [Where is the log file?](#where-is-the-log-file)
 - [Getting started](#getting-started)
   - [How do I install MeitouClient?](#how-do-i-install-meitouclient)
   - [Which version should I play?](#which-version-should-i-play)
 - [Multiplayer](#multiplayer)
   - [Does MeitouClient have multiplayer? How does it work?](#does-meitouclient-have-multiplayer-how-does-it-work)
-  - [How do I host or join a game?](#how-do-i-host-or-join-a-game)
   - [How is this different from Anarchy's Kenshi Multiplayer mod?](#how-is-this-different-from-anarchys-kenshi-multiplayer-mod)
 - [Saves](#saves)
   - [Where are my saves?](#where-are-my-saves)
   - [Can I play my saves from the original Kenshi?](#can-i-play-my-saves-from-the-original-kenshi)
 - [Logs](#logs)
-  - [Where is the log?](#where-is-the-log)
   - [What's in the log? Is it safe to share?](#whats-in-the-log-is-it-safe-to-share)
   - [How do I report a bug?](#how-do-i-report-a-bug)
   - [What are log_actions.txt and log_dialogue.txt? Why can't I find them?](#what-are-log_actionstxt-and-log_dialoguetxt-why-cant-i-find-them)
@@ -23,6 +24,47 @@ Quick answers to the questions players ask most about MeitouClient.
 - [Mods](#mods)
   - [Is MeitouClient compatible with RE_Kenshi?](#is-meitouclient-compatible-with-re_kenshi)
   - [Can I still use mods that need RE_Kenshi?](#can-i-still-use-mods-that-need-re_kenshi)
+
+---
+
+## Most asked
+
+### How to play MP?
+
+On the title screen, choose **Multiplayer (experimental)**. The first time, it warns that multiplayer is still in development and asks you to choose a name, which the other players see.
+
+**Join the Meitou Community Server:** open **Join game**, enter `88.99.198.154:27015`, and press **Join**. It runs the latest stable version of MeitouClient in **Clans** mode with vanilla Kenshi (no mods).
+
+**Host a game:** open **Host game**:
+
+1. Pick a save under **Game to host**, or **New game**. Saves from the original Kenshi work too.
+2. Choose **Co-op** or **Clans**, and under **Connection** choose how your friends reach you:
+   - **Steam** is the easiest if everyone plays the Steam copy of Kenshi. Nothing needs setting up on your router: your friends join you from their Steam friends list or an invite.
+   - **UDP** (or **TCP**) works with any copy of Kenshi. Friends join with your address and port (27015 by default). Over the internet, you need to forward that port on your router to your computer.
+3. Press **Host**. The game starts the server in the background and puts you in it.
+
+To save during the game, open the Esc menu and choose **Host menu**: it has the save and load buttons, the list of players, and the choice between co-op and clans. When you leave, the game saves the world and stops the server.
+
+**Join a friend or another server:**
+
+- **Steam:** start MeitouClient first, then right-click your friend in the Steam friends list and choose **Join Game**, or accept their invite.
+- **Address:** open **Join game**, type the host's address and port (for example `88.99.198.154:27015`) or paste an invite link they sent you, and press **Join**. Servers you joined before are listed under **Recent servers**.
+
+---
+
+### Where is the log file?
+
+Open the launcher, go to **Versions**, select the version you play, and press **Open folder**. The log is the file `log.txt` in that folder. Each version keeps its own log, so pick the one you were playing. After a crash, the launcher also shows the log's path in the bar at the bottom of its window, near the Play button.
+
+To find it yourself:
+
+| System | Folder |
+| --- | --- |
+| Windows | `%LocalAppData%\Meitou\versions\<version>` |
+| Linux | `~/.local/share/Meitou/versions/<version>` |
+| macOS | `~/Library/Application Support/Meitou/versions/<version>` |
+
+`<version>` is the name of the version you play, for example `0.27.1-nightly.20261209.2`. If you chose your own install folder, look in the `versions` folder inside it. On macOS, the log is inside the app: right-click `MeitouClient.app`, choose **Show Package Contents**, then open `Contents`, then `MacOS`.
 
 ---
 
@@ -67,33 +109,12 @@ For a world that keeps running when you are not playing, see [Hosting a dedicate
 
 ---
 
-### How do I host or join a game?
-
-On the title screen, choose **Multiplayer (experimental)**. The first time, it warns that multiplayer is still in development and asks you to choose a name, which the other players see.
-
-To host, open **Host game**:
-
-1. Pick a save under **Game to host**, or **New game**. Saves from the original Kenshi work too.
-2. Choose **Co-op** or **Clans**, and under **Connection** choose how your friends reach you:
-   - **Steam** is the easiest if everyone plays the Steam copy of Kenshi. Nothing needs setting up on your router: your friends join you from their Steam friends list or an invite.
-   - **UDP** (or **TCP**) works with any copy of Kenshi. Friends join with your address and port (27015 by default). Over the internet, you need to forward that port on your router to your computer.
-3. Press **Host**. The game starts the server in the background and puts you in it.
-
-To save during the game, open the Esc menu and choose **Host menu**: it has the save and load buttons, the list of players, and the choice between co-op and clans. When you leave, the game saves the world and stops the server.
-
-To join, either:
-
-- **Steam:** start MeitouClient first, then right-click your friend in the Steam friends list and choose **Join Game**, or accept their invite.
-- **Address:** open **Join game**, type the host's address and port (for example `203.0.113.5:27015`) or paste an invite link they sent you, and press **Join**. Servers you joined before are listed under **Recent servers**.
-
----
-
 ### How is this different from Anarchy's Kenshi Multiplayer mod?
 
 They are separate projects, and they can't connect to each other.
 
 - **Anarchy's mod** is a mod for the original Kenshi. You join its author's public servers, which hold up to 200 players in one shared world, with an account you create in the game.
-- **MeitouClient's multiplayer** is part of MeitouClient. You host your own games for friends, or run your own dedicated server. You can play any save, choose co-op or clans, and use any mods, as long as everyone uses the same ones.
+- **MeitouClient's multiplayer** is part of MeitouClient. You can join the community server (`88.99.198.154:27015`), host your own games for friends, or run your own dedicated server. You can play any save, choose co-op or clans, and use any mods, as long as everyone uses the same ones.
 
 ---
 
@@ -122,22 +143,6 @@ Yes. They show up in MeitouClient's load list. When you save again, the new save
 ---
 
 ## Logs
-
-### Where is the log?
-
-Open the launcher, go to **Versions**, select the version you play, and press **Open folder**. The log is the file `log.txt` in that folder. Each version keeps its own log, so pick the one you were playing. After a crash, the launcher also shows the log's path in the bar at the bottom of its window, near the Play button.
-
-To find it yourself:
-
-| System | Folder |
-| --- | --- |
-| Windows | `%LocalAppData%\Meitou\versions\<version>` |
-| Linux | `~/.local/share/Meitou/versions/<version>` |
-| macOS | `~/Library/Application Support/Meitou/versions/<version>` |
-
-`<version>` is the name of the version you play, for example `0.27.1-nightly.20261209.2`. If you chose your own install folder, look in the `versions` folder inside it. On macOS, the log is inside the app: right-click `MeitouClient.app`, choose **Show Package Contents**, then open `Contents`, then `MacOS`.
-
----
 
 ### What's in the log? Is it safe to share?
 
