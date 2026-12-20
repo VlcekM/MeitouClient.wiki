@@ -4,7 +4,7 @@ Building a custom world map or clean-slate terrain mod for Kenshi and MeitouClie
 
 The [Kenshi World Map Tool](https://github.com/teppuM/kenshi-world-map-tool) ([Windows releases](https://github.com/teppuM/kenshi-world-map-tool/releases), public domain under The Unlicense) is a standalone Windows desktop utility that generates a clean-slate world mod folder without modifying your base Kenshi installation. Prebuilt releases ship as a single self-contained Windows executable and require no separate runtime.
 
-For painting biomes (`biomemap.png`), blend maps (`blendinfo.dat` and `blendMap.png`), and weather regions (`areasmap.tga`) on top of your custom terrain, pair it with the companion browser tool documented on [Editing biomes and weather regions](Editing-biomes-and-weather-regions). Both tools merge their entries into the same `RE_Kenshi.json` file without overwriting each other.
+For painting biomes (`biomemap.png`), blend maps (`blendinfo.dat` and `blendMap.png`), and weather regions (`areasmap.tga`) on top of your custom terrain, pair it with the companion browser tool documented on [Editing biomes and weather regions](Editing-biomes-and-weather-regions). Both tools merge their entries into the same `RE_Kenshi.json` file without overwriting each other. For reshaping terrain height, ground paint, biomes, and areas at run time during a playthrough in MeitouClient, see [Live terraforming](Live-terraforming).
 
 ![Kenshi World Map Tool window](https://raw.githubusercontent.com/teppuM/kenshi-world-map-tool/main/examples/tool_window.png)
 

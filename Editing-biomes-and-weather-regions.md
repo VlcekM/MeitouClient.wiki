@@ -8,7 +8,7 @@ The [Kenshi Biome Map Editor](https://teppum.github.io/kenshi-biome-editor/) ([s
 
 New to biome map editing? Open the built-in [Interactive Guide](https://teppum.github.io/kenshi-biome-editor/#guide) for a step-by-step walkthrough and live demo.
 
-Exported mods work in both MeitouClient (which reads `RE_Kenshi.json` file rebinds natively and automatically invalidates its foliage and navigation caches) and original Kenshi (with RE_Kenshi installed).
+Exported mods work in both MeitouClient (which reads `RE_Kenshi.json` file rebinds natively and automatically invalidates its foliage and navigation caches) and original Kenshi (with RE_Kenshi installed). For repainting biomes, ground paint, or areas at run time during a playthrough in MeitouClient, see [Live terraforming](Live-terraforming).
 
 ## Examples
 
