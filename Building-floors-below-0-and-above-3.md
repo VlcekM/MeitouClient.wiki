@@ -49,5 +49,4 @@ These floors are MeitouClient only. Loaded in the original Kenshi, the same buil
 
 ## Known limits
 
-- On the Meitou interface's command dock, the floor down arrow and the right click on the floor readout stop at floor 0 and grey out there. Page Down, the classic interface's arrows and the build window's floor buttons all go below 0.
 - Extra floors belong to buildings. A space dug under open ground, with no building, has no floors of its own.
