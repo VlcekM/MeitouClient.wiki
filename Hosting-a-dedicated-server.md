@@ -112,8 +112,9 @@ Add these options after the Docker image name or at the end of the Windows comma
 | `--public` | `public` | With UDP, list the server in the public server browser. The server's IP address becomes public and its UDP port must be reachable from the internet. |
 | `--server-name "My server"` | `serverName` | Name shown in the server browser (up to 48 characters, default `Meitou server`). |
 | `--public-port 28000` | `publicPort` | With `--public`, the UDP port players reach the server on from the internet when it differs from `--listen` (such as a mapped Docker or forwarded router port; `1` to `65535`). |
-| `--admin-port 8080` | `adminPort` | Enable the web administration dashboard on this port (`1` to `65535`; requires `MEITOU_ADMIN_PASSWORD`). |
+| `--admin-port 8080` | `adminPort` | Enable the web administration dashboard on this port (`1` to `65535`; requires `MEITOU_ADMIN_PASSWORD` or `adminPassword` in `meitou.server.json`). |
 | `--admin-bind 127.0.0.1` | `adminBind` | HTTP bind address for `--admin-port` (default `127.0.0.1`). |
+| *(config file only)* | `adminPassword` | Admin password string for F10 admin login and web administration (never a command-line flag; `MEITOU_ADMIN_PASSWORD` overrides it). |
 | `--rcon-port 27016` | `rconPort` | Enable Source RCON on this TCP port (`1` to `65535`; requires `MEITOU_RCON_PASSWORD`). |
 | `--rcon-bind 127.0.0.1` | `rconBind` | TCP bind address for `--rcon-port` (default `127.0.0.1`). |
 | `--send-rate 15` | `sendRate` | State updates sent to clients per real second, at every game speed (default `15`). |
@@ -143,7 +144,7 @@ Instead of a long command, put the options in `meitou.server.json`: in the serve
 }
 ```
 
-A typo, unknown key or wrong value type stops the server at start with exit code 2 and the reason in the log. Passwords and tokens (`MEITOU_ADMIN_PASSWORD`, `MEITOU_RCON_PASSWORD`, `MEITOU_HOST_TOKEN`) are environment variables only and cannot be set in `meitou.server.json`.
+A typo, unknown key or wrong value type stops the server at start with exit code 2 and the reason in the log. `adminPassword` is supported in `meitou.server.json` (overridden by `MEITOU_ADMIN_PASSWORD` when set); `MEITOU_RCON_PASSWORD` and `MEITOU_HOST_TOKEN` are environment variables only.
 
 ## How clans play
 
@@ -154,10 +155,10 @@ A typo, unknown key or wrong value type stops the server at start with exit code
 
 ## Manage access and saves
 
-* **Admins** can kick, mute, ban, pause a clan server, announce in chat (`/announce <text>` or `/say <text>`) and use cheats. Set `MEITOU_ADMIN_PASSWORD` on the server before launch. In Docker, pass `-e MEITOU_ADMIN_PASSWORD` before the image name to inherit it from your shell. Log in with **F10**, then open **Players** (or press **O**).
+* **Admins** can kick, mute, ban, pause a clan server, announce in chat (`/announce <text>` or `/say <text>`) and use cheats. Set `MEITOU_ADMIN_PASSWORD` on the server before launch, or set `"adminPassword"` in `meitou.server.json` (`MEITOU_ADMIN_PASSWORD` overrides it). In Docker, pass `-e MEITOU_ADMIN_PASSWORD` before the image name to inherit it from your shell. Log in with **F10**, then open **Players** (or press **O**).
 * **Host** privileges include manual saves and loads. Set the same secret `MEITOU_HOST_TOKEN` on the server and your own client. In Docker, pass `-e MEITOU_HOST_TOKEN` before the image name. Connect with `MeitouClient.exe --connect your-server-address:27015`.
 * **Invite only** is enabled by creating `multiplayer/allowlist.txt` in the server data folder (`/data` in Docker). Add one player ID per line. Anyone refused sees their ID and can send it to you.
-* **Web administration** is enabled by setting `MEITOU_ADMIN_PASSWORD` and `--admin-port 8080` (or `adminPort` in `meitou.server.json`). Open `http://127.0.0.1:8080/` and sign in as `admin` with that password. It provides a live player map, chat, moderation (mute, kick, warn, ban), server console, save/load/import controls and searchable character history (`characters.sqlite3`). The map can also show the players' property: each player town, and each town where players own houses, listed with owners and buildings below the map. **Server load** charts the average tick time and the updates sent per second over the last 24 hours (the same figures the server writes to its log every 10 seconds, with a tick profile line by phase and system), with a collapsible **Live server stats** panel below it. HTTP Basic sends credentials in clear text: keep the default `127.0.0.1` bind and use an SSH tunnel for remote access, or in Docker use `--admin-bind 0.0.0.0` with `-p 127.0.0.1:8080:8080`. Dedicated servers ignore the file control channel (`MEITOU_CONTROL_DIR`).
+* **Web administration** is enabled by setting `MEITOU_ADMIN_PASSWORD` (or `"adminPassword"` in `meitou.server.json`) and `--admin-port 8080` (or `adminPort` in `meitou.server.json`). Open `http://127.0.0.1:8080/` and sign in as `admin` with that password. It provides a live player map, chat, moderation (mute, kick, warn, ban), server console, save/load/import controls and searchable character history (`characters.sqlite3`). The map can also show the players' property: each player town, and each town where players own houses, listed with owners and buildings below the map. **Server load** charts the average tick time and the updates sent per second over the last 24 hours (the same figures the server writes to its log every 10 seconds, with a tick profile line by phase and system), with a collapsible **Live server stats** panel below it. HTTP Basic sends credentials in clear text: keep the default `127.0.0.1` bind and use an SSH tunnel for remote access, or in Docker use `--admin-bind 0.0.0.0` with `-p 127.0.0.1:8080:8080`. Dedicated servers ignore the file control channel (`MEITOU_CONTROL_DIR`).
 * **Source RCON** is enabled by setting `MEITOU_RCON_PASSWORD` and `--rcon-port <port>` (or `rconPort`). It binds to `127.0.0.1` by default (`--rcon-bind` changes it; Source RCON sends passwords in plaintext, so expose it only over loopback, SSH tunnel or VPN). Works with standard clients (`mcrcon`, `rcon-cli`, game-server panels). Every command is listed under [Console and RCON commands](#console-and-rcon-commands).
 
 > **Save before stopping.** By default the server rotates three autosaves every 10 minutes of unpaused play. `docker stop` does not save. Use **Host > Save**, the web console, or RCON `stop` (which saves as `shutdown` and exits cleanly) first.
