@@ -12,5 +12,3 @@ Welcome to the MeitouClient wiki!
 - [Replacing the world map and clearing vanilla content](Replacing-the-world-map-and-clearing-vanilla-content): Standalone Windows tool for replacing the terrain heightmap and clearing vanilla buildings, roads, towns, map features, fog volumes, and road paint.
 - [Live terraforming](Live-terraforming): Runtime terrain heightmap, ground paint, biome, and area map patches for MeitouClient code mods, saved per save.
 - [Building floors below 0 and above 3](Building-floors-below-0-and-above-3): How MeitouClient handles basements and tall buildings beyond floors 0 to 3, and how to build them.
-
-Test edit.
