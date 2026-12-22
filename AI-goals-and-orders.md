@@ -1,4 +1,4 @@
-This guide explains how code mods make characters act: adding custom AI goals, adding jobs to a character's job list, and issuing direct orders. If you are new to code mods, start with [Writing code mods](Writing-code-mods); for other hooks, see [Code mod hooks](Code-mod-hooks). The full engine specification lives in [`docs/modding.md`](https://github.com/VlcekM/MeitouClient/blob/master/docs/modding.md#registration-surface) under "Chooser goals and jobs", "Mod jobs", and "Ordering characters".
+This guide explains how code mods make characters act: adding custom AI goals, adding jobs to a character's job list, and issuing direct orders. If you are new to code mods, start with [Writing code mods](Writing-code-mods); for other hooks, see [Code mod hooks](Code-mod-hooks). The full engine specification lives in [docs/modding.md](https://github.com/VlcekM/MeitouClient/blob/master/docs/modding.md#registration-surface) under "Chooser goals and jobs", "Mod jobs", and "Ordering characters".
 
 These APIs require **code-mod API 3 or higher** (the current engine API is **10**), so set `"apiVersion": 3` (or higher) in `meitou.json`. If you are updating a mod written for API 1 or 2, see [Moving from API 1 or 2](#moving-from-api-1-or-2).
 
@@ -12,7 +12,7 @@ Every character (both player-controlled and NPC) decides what to do using the sa
 | A repeating task placed in a character's job list | **A job** | The chooser's job pass, in job-list order |
 | A character to do something right now | **An order** (just like a player command) | Your code |
 
-The types used in this guide come from `Meitou.Simulation.Ai` (`IChooserOwner`, `ChooserRegistry`, `IModGoal`, `ModGoalAsk`, `ModGoalStart`, `ModGoalEnd`, `ModGoals`, `IJobSource`, `DecisionCheck`, `TaskStart`, `TaskRequest`, `TaskSource`), `Meitou.Data.Gameplay.Ai` (`TaskType`), `Meitou.Simulation.Movement` (`SpeedMode`, `CharacterTask`), and `Meitou.Simulation.Player` (`OrderCheck`, `OrderVerdict`, `OrderOptions`).
+The types used in this guide come from `Meitou.Simulation.Ai` (`IChooserOwner`, `ChooserRegistry`, `IModGoal`, `ModGoalAsk`, `ModGoalStart`, `ModGoalEnd`, `ModGoals`, `IJobSource`, `DecisionCheck`, `TaskStart`, `TaskRequest`, `TaskSource`), `Meitou.Data.Gameplay.Ai` (`TaskType`), `Meitou.Simulation.Movement` (`SpeedMode`, `CharacterTask`), and `Meitou.Simulation.Player` (`OrderCheck`, `OrderVerdict`, `OrderOptions`, `ICharacterOrder`).
 
 ## A goal
 
@@ -138,7 +138,7 @@ c.AddJobType(Sweep, "Sweeping");                 // in Initialize
 chooser.Jobs(GatherMod.Sweep, new SweepJobs());  // in IChooserOwner.Register
 ```
 
-`AddJobType(TaskType type, string name)` claims a task ID (1000+) under the same single-owner rule as goals. `name` is shown in the player's Jobs panel. To show more on the job's row, use `AddJobType(type, name, label)`: `label` is a `Func<PermaJob, string?>` whose text appears after the name as `name: label` (it runs on the host thread while a tick may be in flight, so only read the job; return `null` to show the game's usual target text). Register its `IJobSource` handler with `chooser.Jobs(type, source)`.
+`AddJobType(TaskType type, string name)` claims a task ID (1000+) under the same single-owner rule as goals. `name` is shown in the player's Jobs panel, and on the HUD's Goal line when running a `TaskSource.Job` task and nothing else names its goal (`AiSystem.ActivityText`). To show more on the job's row, use `AddJobType(type, name, label)`: `label` is a `Func<PermaJob, string?>` whose text appears after the name as `name: label` (it runs on the host thread while a tick may be in flight, so only read the job; return `null` to show the game's usual target text). Register its `IJobSource` handler with `chooser.Jobs(type, source)`.
 
 To add fallback work to a job type you do not own (a game job such as `TaskType.JobBuilder`, or another mod's job), register `chooser.JobWork(type, source)`. The type's own handler is always asked first; extra handlers are asked in registration order only when the earlier ones cannot run, and `Stop` goes only to the handler that started the task. Several mods can add work to the same type.
 
@@ -162,15 +162,17 @@ If an `IJobSource` throws an exception, it is disabled for that world, logged wi
 
 ### Letting the player give the job
 
-Call `c.AddJobOffer(new ModJobOffer(type, buildings, caption, takers))` in `Initialize` (after `AddJobType`, one offer per job type). This adds `caption` to the bottom of the right-click menu on any completed player-faction building matching one of the `BUILDING` records in `buildings`, whenever the current selection includes an allowed character (`ModJobTakers.People`, `Animals`, or both).
+Call `c.AddJobOffer(new ModJobOffer(type, buildings, caption, takers))` in `Initialize` (after `AddJobType`, one offer per job type). This adds `caption` to the bottom of the right-click menu on any completed building matching one of the `BUILDING` records in `buildings`, whenever the current selection includes an allowed character (`ModJobTakers.People`, `Animals`, or both).
 
-Clicking the option assigns the job at that building to each eligible selected character. If a character already has a job of that type, it updates to the new building while keeping its spot in the job list.
+- By default, offers appear on player-faction buildings (`Owners = ModJobOwners.Player`); set `Owners = ModJobOwners.Any` to offer the job on completed buildings owned by any faction.
+- `caption` must be 1 to 32 characters (`ModJobOffer.MaxCaption`), contain no control characters, and must not match any built-in game verb label.
+- Choosing the option (with or without Shift) queues `Production.AddJob`, which is replicated over multiplayer (`CommandAccess.Seat` with client-side job prediction). It assigns the job at that building to each eligible selected character, turns on the Jobs toggle, and updates an existing job of that type to the new building while keeping its spot in the job list.
 
 ### Workplace slots
 
-Before hiring a character for a town or outpost workplace job, check `AiSystem.WorkSlots(building)` (pass a town building's `TownBuilding.Key` or an outpost machine's site ID). It returns `WorkplaceSlots(Held, Max)` with a `Free` count as of the last package pass, or `null` if the AI does not treat that building as a workplace (read-only, serial phases only).
+The workplace slot methods are instance methods on `AiSystem` (obtain the system via `world.SystemOf<AiSystem>()` or `ctx.Find<AiSystem>()`). Before hiring a character for a town or outpost workplace job, check `ai.WorkSlots(building)` (pass a town building's `TownBuilding.Key` or an outpost machine's site ID). It returns `WorkplaceSlots(Held, Max)` with a `bool Free` property (`Held < Max`; use `Max - Held` for the remaining count) as of the last package pass, or `null` if the AI does not treat that building as a workplace (read-only, serial phases only).
 
-To reserve a slot so vanilla AI workers leave it for your mod's worker, call `AiSystem.HoldWorkSlot(world, building, worker)` (returns `false` if the worker is not living, the workplace does not exist, or no slot is free). Each worker can hold one slot at a time; calling `HoldWorkSlot` for another building moves the hold, and `AiSystem.ReleaseWorkSlot(world, worker)` frees it (death or leaving the world also releases it on the next pass). Holds are hashed while active, not saved (re-hold after loading), and serial-phase only.
+To reserve a slot so vanilla AI workers leave it for your mod's worker, call `ai.HoldWorkSlot(world, building, worker)` (returns `false` if the worker is not living, the workplace does not exist, or no slot is free). Each worker can hold one slot at a time; calling `HoldWorkSlot` for another building moves the hold, and `ai.ReleaseWorkSlot(world, worker)` frees it (death or leaving the world also releases it on the next pass). Holds are hashed while active, not saved (re-hold after loading), and serial-phase only.
 
 ## An order
 
@@ -197,11 +199,11 @@ public OrderCheck GiveOrder(CharacterId actor, TaskType row, OrderOptions option
 | `queued` | `true` appends to the queue (like Shift-clicking); `false` replaces the current queue. |
 | `options` (`OrderOptions`) | Packages `Target`, `Site`, `Point`, `Queued`, plus per-order `Reach` (overrides how close the character must get before starting the order's work, e.g. for `TaskType.EatTargetAlive`; saved and hashed). |
 
-`GiveOrder` returns an `OrderCheck` (`Verdict`, `Why`, `CanRun`). If the order is alone in the queue and the character can accept orders immediately, `Verdict` reports the start check: `OrderVerdict.Run`, `Blocked` (with the player-facing reason in `Why`), or `Gone` (dropped from the queue). Otherwise it returns `Run` while waiting in the queue. Invalid actors or non-order task rows return `Gone` without queuing anything.
+`GiveOrder` returns an `OrderCheck` (`Verdict`, `Why`, `Posted`, `CanRun`). If the order is alone in the queue and the character can accept orders immediately, `Verdict` reports the start check: `OrderVerdict.Run`, `Blocked` (with the player-facing reason in `Why`, and `Posted` indicating whether it was already posted as a message), or `Gone` (dropped from the queue). Otherwise it returns `Run` while waiting in the queue. Invalid actors or non-order task rows return `Gone` without queuing anything.
 
 NPCs only execute orders while their AI is actively running them (they belong to a squad and are not carried, unconscious, or dead); otherwise the order waits in the queue. Starting an order displaces any active mod goal (`ModGoalEnd.Order`), and normal AI resumes once the order queue empties.
 
-Call `GiveOrder` only from serial phases (`Inputs`, `SlowWorld`, `IWorldReady`); calling it in a parallel phase throws. For custom squad formation moves and per-character facing targets, see `MoveOrder.Points`, `MoveOrder.Facings`, and `SquadFormationSlots` in [Code mod hooks](Code-mod-hooks#goals-jobs-and-orders).
+Call `GiveOrder` only from serial phases (`Inputs`, `SlowWorld`, `IWorldReady`); calling it in a parallel phase throws. If you define a custom right-click `SimCommand` for ordering characters, implement `ICharacterOrder` on it so `OrderGiver.Ordered` and `OrderGiver.With` apply standard getting-up skip, carrier swap, and speed-group rules, and register it with `c.RegisterCommand<T>(name, codec, allow)` (API 9) so multiplayer clients can send it to the server. For custom squad formation moves and per-character facing targets, see `MoveOrder.Points`, `MoveOrder.Facings`, and `SquadFormationSlots` in [Code mod hooks](Code-mod-hooks#goals-jobs-and-orders).
 
 ## A worked example
 
