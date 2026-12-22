@@ -25,7 +25,7 @@ Every step is controlled by a checkbox so you can run only the parts your mod ne
 - Clear vanilla town placements (unchecked by default): removes all 304 vanilla town placements in `leveldata/leveldata.level`. See the compatibility note below before enabling this for original Kenshi.
 - Clear vanilla map features (checked by default): writes an empty `MF01` `features.dat` (32,776 bytes) to clear vanilla rocks, wrecks, and static world props.
 - Clear vanilla placed fog volumes (checked by default): writes an empty `FF02` `fogfeatures.dat` (8 bytes) to clear vanilla placed fog volumes.
-- Strip road paint from ground overlays (checked by default): scans all 64 `new_overlay.X.Y.png` tiles as raw non-premultiplied RGBA, zeroes the alpha (road) channel while leaving the red, green (grass), and blue (dirt) channels byte-for-byte untouched, and writes only the tiles that actually contained road paint.
+- Strip road paint from ground overlays (checked by default): scans all 64 `new_overlay.X.Y.png` tiles as raw non-premultiplied RGBA, zeroes the alpha (road) channel while leaving the red and green (grass), and blue (dirt) channels byte-for-byte untouched, and writes only the tiles that actually contained road paint.
 - Replace terrain heightmap (unchecked by default): reads a 16-bit PNG, 8-bit PNG, or uncompressed 16-bit grayscale TIFF of any resolution, streams a valid 16385-by-16385 uncompressed 16-bit little-endian grayscale `fullmap.tif` in 64-row bands to keep memory usage low, and writes or merges the `RE_Kenshi.json` heightmap file rebinds.
 - Write empty `<ModName>.mod` file if missing (checked by default): creates an empty version 16 `.mod` file if one does not already exist so the launcher lists the mod, while leaving an existing `.mod` file untouched.
 
@@ -48,10 +48,10 @@ Depending on the options you enable, the tool writes into `Kenshi/mods/<YourModN
 - `newland/land/textures/fogfeatures.dat`: empty 8-byte `FF02` fog volumes table.
 - `newland/land/overlaymaps/new_overlay.X.Y.png`: road-stripped ground overlay tiles (only tiles that had road paint).
 - `fullmap.tif`: 16385-by-16385 uncompressed 16-bit little-endian grayscale terrain heightmap.
-- `RE_Kenshi.json`: `FileRebinds` entries mapping all path spellings of `fullmap.tif` used by both MeitouClient and original Kenshi (RE_Kenshi), preserving any existing rebinds already in the file.
+- `RE_Kenshi.json` (written only when replacing `fullmap.tif`): `FileRebinds` entries mapping all path spellings of `fullmap.tif` used by both MeitouClient and original Kenshi (RE_Kenshi), preserving any existing rebinds already in the file.
 - `<YourModName>.mod`: empty version 16 mod file (only created if missing).
 
 ## Compatibility notes
 
-- In MeitouClient, all options work natively, including `fullmap.tif` rebinds through `RE_Kenshi.json` and clearing all 304 vanilla town placements.
+- In MeitouClient, all options work natively, including `fullmap.tif` rebinds through `RE_Kenshi.json` (terrain and foliage caches automatically stamp the resolved file), `features.dat` and `fogfeatures.dat` overrides in `newland/land/textures/` (the `Landscape` resource group; copies in `newland/land/` are ignored by both games), and clearing all 304 vanilla town placements.
 - In original Kenshi with RE_Kenshi, clearing vanilla buildings, roads, map features, fog volumes, road paint, and replacing `fullmap.tif` via `RE_Kenshi.json` all run cleanly. Enabling "Clear vanilla town placements" crashes original Kenshi if you start a vanilla town-based game start (such as Wanderer, which spawns in The Hub) or load an existing save whose buildings reference removed towns; use that option in original Kenshi only with a mod that provides its own start position (`force start pos = true`) or custom town.
