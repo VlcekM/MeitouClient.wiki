@@ -16,7 +16,9 @@ docker run -d --name meitou --restart unless-stopped \
   --freeze-offline --no-offline-raids
 ```
 
-Check startup with `docker logs -f meitou`. Docker starts a new world on first run and loads the newest save on later starts. Keep the `meitou-data` volume. It holds saves, settings and logs.
+Check startup with `docker logs -f meitou`. Docker starts a new world on first run and loads the newest save on later starts. Keep the `meitou-data` volume: it holds saves, settings, caches and logs (`logs/log.txt`, `logs/log_actions.txt`, `logs/log_dialogue.txt`). The container runs as `ubuntu` (uid `1000`), so any host folder bind-mounted on `/data` must be writable by uid `1000`. Each log is trimmed to its last 160 MiB once past 200 MiB (`MEITOU_LOG_CAP_MB` overrides this).
+
+The Docker image sets `DOTNET_TieredCompilation=1`, `DOTNET_TieredPGO=1`, `DOTNET_GCHeapCount=8` and `DOTNET_GCNoAffinitize=1` so the server runs directly as PID 1 with dynamic PGO and 8 unpinned Server GC heaps.
 
 ## Or start on Windows
 
@@ -28,6 +30,8 @@ $env:KENSHI_PATH = 'D:\Games\Kenshi'
 ```
 
 **Next time, replace `--new-game` with `--continue`** to resume the newest save, or use `--load "D:\Saves\MyWorld"` to pick one.
+
+On direct Windows or Linux launches, `--server` enables tiered compilation and dynamic PGO by default (including menu-hosted servers). Because .NET reads those settings before `Main`, a direct launch without them restarts once automatically (on Windows the parent waits for the child). Set `DOTNET_TieredCompilation=1` and `DOTNET_TieredPGO=1` before launch to skip that restart, or set both to `0` to opt out.
 
 ## Join the game
 
@@ -44,14 +48,16 @@ Add these options after the Docker image name or at the end of the Windows comma
 | Option | Config key | What it does |
 | --- | --- | --- |
 | `--player-mode coop` or `clans` | `playerMode` | New worlds default to co-op. Omit this on an existing world to keep its mode. A world already in clans stays in clans. |
+| `--world-setting <key>=<value>` | `worldSetting` | With `--new-game`: set a per-world advanced difficulty option by key (`ht`, `cod`, `gdm`, `ps`, `rs`, `bs`, `nnm`, `bl`, `ep`); repeatable on the command line. In `meitou.server.json`, pass an object of `key: number\|bool` pairs (`worldSettings` is also accepted). New clans inherit the starting faction's bandit looting setting. |
 | `--max-players 8` | `maxPlayers` | Limit simultaneous players. Choose 1 to 200, or 0 for unlimited (default). |
 | `--characters-per-player 10` | `charactersPerPlayer` | In Clans mode, characters each human player adds to their faction's character cap (`1` to `2048`, default `10`). |
 | `--coop-faction-size 30` | `coopFactionSize` | In Co-op mode, total character limit of the shared faction (`1` to `2048`, default `30`). |
 | `--coop-squad-size 20` | `coopSquadSize` | In Co-op mode, maximum members in one squad (`1` to `2048`, default `20`). |
 | `--coop-max-squads 10` | `coopMaxSquads` | In Co-op mode, maximum squads the shared faction may create (`1` to `2048`, default `10`). |
 | `--pause-when-empty` | `pauseWhenEmpty` | Stop time when everyone leaves. |
+| `--admin-pause-key on\|off` | `adminPauseKey` | Allow admins to toggle pause with the pause key binding (Space by default). `off` by default on dedicated servers (HUD buttons still work). Accepts a boolean or `"on"`/`"off"` in `meitou.server.json`. |
 | `--release-normal-speed on\|off` | `releaseNormalSpeed` | `on` withdraws a player's non-forced 1x speed vote after 30 unpaused seconds while their faction is not in combat. `off` by default. |
-| `--freeze-offline` | `freezeOffline` | Pause a faction's characters and base activity when its last player leaves. |
+| `--freeze-offline` | `freezeOffline` | Pause a faction's characters and base activity when its last player leaves. Knockout timers keep counting down while offline. |
 | `--no-offline-raids` | `noOfflineRaids` | Prevent NPC raids on offline factions and recall active raids. |
 | `--offline-cages-open` | `offlineCagesOpen` | An offline clan's locked cages, poles and peelers do not hold other clans' player characters. |
 | `--no-camera-leash` | `noCameraLeash` | Let players' cameras leave their faction's characters. By default each player's camera stays near them, whatever their own settings, and only admins' cameras roam freely. |
@@ -71,6 +77,7 @@ Add these options after the Docker image name or at the end of the Windows comma
 | `--no-sparring` | `noSparring` | In Clans, disable consensual one-on-one sparring until knockout. |
 | `--pvp-zone "Bast"` | `pvpZone` | Biome groups (comma-separated) where factions can fight and rob each other without a war and start none. `Bast` by default; `off` for none. |
 | `--boss-loot-claim-seconds 120` | `bossLootClaimSeconds` | Exclusive loot and carry claim window on a downed unique boss for the solo faction or coalition that dealt over 50% of its damage (`0` to `600`, default `120`; `0` disables). |
+| `--player-quicksaves` | `playerQuicksaves` | Allow seated players to quicksave and quickload the server with `/quicksave` and `/quickload` in chat (in Clans: admins only), in the players' own save slot, each at most once a minute. |
 | `--interaction-time 0.5` | `interactionTime` | Scale how long lock picking and cutting locks or shackles take (`0.5` is half as long; `0.01` to `100`, default `1`). |
 | `--bed-heal-rate 2` | `bedHealRate` | Multiply a raised bed's (Bed, Old Bed) healing bonus (`0.25` to `10`, default `2`; `1` is the original game's rate). |
 | `--bedroll-heal-rate 2` | `bedrollHealRate` | Multiply a bedroll's (Camp Bed, Fish Bed) healing bonus (`0.25` to `10`, default `2`; `1` is the original game's rate). |
@@ -82,10 +89,11 @@ Add these options after the Docker image name or at the end of the Windows comma
 | --- | --- | --- |
 | `--learn-in-place` | `learnInPlace` | Blueprints and map items are read where they lie, for the reader's faction, and never move. |
 | `--blueprint-recovery 7` | `blueprintRecovery` | An ordinary blueprint from a one-time loot site returns once in its container that many game days after its last copy anywhere was destroyed (`1` to `60`; `0` default, never). |
-| `--daily-restock` | `dailyRestock` | Traders restock 24 game hours after the first trade a player opens since their last restock. |
+| `--daily-restock` | `dailyRestock` | NPC traders restock at midnight each game day, and the trader window shows the time left. |
 | `--per-player-vendor-cats` | `perPlayerVendorCats` | Each player faction trades with its own share of a trader's money. By default all players share one purse, as in the original game. |
 | `--vendor-respawn` | `vendorRespawn` | A town shop whose vendor has been dead, caged or carried off for a game day gets a new one. |
 | `--bar-recruit-respawn 24` | `barRecruitRespawn` | Depleted non-unique bar recruit squads in living non-player towns are replenished that many game hours after first found short (`0` to `2400`, default `24`; `0` disables). |
+| `--npc-redress 24` | `npcRedress` | An NPC whose worn clothes, armour or weapons a player took gets new ones in the emptied slots that many game hours after a player last took from it or gave to it (`0` to `2400`, default `24`; `0` disables). |
 | `--boss-attack-slots 1` | `bossAttackSlots` | Maximum simultaneous melee attackers per NPC boss (`1` to `5`, default `1`). Replaces the normal count including race bonuses; a swinging or staggered boss still has one slot. |
 | `--boss-respawn 72` | `bossRespawn` | A unique character dead or imprisoned for that many game hours comes back in its town (`0` to `2400`; `0` default, never). |
 | `--boss-leash 500` | `bossLeash` | Pursuit radius in metres for bosses and guards from home (`0` to `500`, default `500`; `0` disables the limit). |
@@ -99,6 +107,7 @@ Add these options after the Docker image name or at the end of the Windows comma
 | `--npc-relations-change` | `npcRelationsChange` | Let deeds, witnessed crimes and dialogue change relations between NPC factions as in the original game. By default servers keep NPC-to-NPC relations fixed. |
 | `--reclaim-notice 24` | `reclaimNotice` | Notice in game hours for eminent domain house reclaims and landlord lease notices (`0` to `2400`, default `24`; `0` is immediate). |
 | `--no-landlords` | `noLandlords` | Disable outpost house sales and transfers, eminent domain reclaims and house renting. Town-house sales stay. |
+| `--no-road-building` | `noRoadBuilding` | Block placing or moving exterior buildings within 250 m (2500 world units) beyond any road's half-width. Interior furniture and non-obstacle camp items stay allowed. |
 | `--no-player-shops` | `noPlayerShops` | Turn off buying from and ordering at other players' shop counters. Faction barter stays. |
 | `--max-houses-per-town 3` | `maxHousesPerTown` | The most houses one player faction may own or rent in one town (`0` to `1000`; `0` default, no limit). |
 
@@ -119,18 +128,23 @@ Add these options after the Docker image name or at the end of the Windows comma
 | `--rcon-bind 127.0.0.1` | `rconBind` | TCP bind address for `--rcon-port` (default `127.0.0.1`). |
 | *(config file only)* | `rconPassword` | Source RCON password string (never a command-line flag; `MEITOU_RCON_PASSWORD` overrides it). |
 | *(config file only)* | `hostToken` | Shared host token string that grants in-game Host menu and admin privileges to a client running with the same `MEITOU_HOST_TOKEN` (never a command-line flag; `MEITOU_HOST_TOKEN` on the server overrides it). |
-| `--send-rate 15` | `sendRate` | State updates sent to clients per real second, at every game speed (default `15`). |
+| `--slowshift on\|off` | `slowshift` | `on` (default) automatically switches between 30 and 15 simulation ticks per game second under heavy load. Accepts a boolean or `"on"`/`"off"` in `meitou.server.json`. |
+| `--send-rate 15` | `sendRate` | Target state updates sent to clients per real second, at every game speed (default `15`). |
+| `--adaptive-send-rate on\|off` | `adaptiveSendRate` | `on` (default) sends twice every three ticks when actual simulation rate drops below 15 ticks per second. Accepts a boolean or `"on"`/`"off"` in `meitou.server.json`. |
 | `--nav-prebake towns` | `navPrebake` | Zones whose navmesh is loaded or built in the background from boot: `towns` (default), `all` (~7.5 GB), or `none` (on demand). It stops at a third of the memory the server may use, dropping the zones unused the longest. |
 | `--nav-prebake-radius 0` | `navPrebakeRadius` | With `--nav-prebake towns`, also prebake land zones within this many zones of each town (default `0`). |
 | `--no-feedback-saves` | `noFeedbackSaves` | Refuse players' feedback saves, so a feedback report sent from this server never includes its save. |
 | `--ragdoll-proxy on\|off` | `ragdollProxy` | `on` (default) uses a lightweight proxy body for ragdolls on the server while clients simulate full ragdolls; `off` simulates full ragdolls on the server. |
 | `--animation-proxy on\|off` | `animationProxy` | `on` (default) runs only gameplay-coupled animation steps on the server and publishes compact animation intents for clients to blend locally; `off` runs full animation blending on the server. |
+| `--sim-threads 8` | `simThreads` | Fixed simulation worker thread count (`>= 1`; default is automatic: physical P-core count when `--pin-cores` is active, else `cores - 2` up to 16). |
+| `--pin-cores on\|off` | `pinCores` | `on` (default on Linux hybrid CPUs) pins the tick thread to a dedicated P-core, simulation workers and send threads to remaining P-cores, and background threads to E-cores. |
+| `--huge-pages on\|off` | `hugePages` | `on` (default on Linux dedicated servers) runs a paced background `MADV_COLLAPSE` thread promoting anonymous heap mappings to 2 MiB pages. |
 
-Switches are off by default unless noted above. See [Environment variables and flags](Environment-variables-and-flags) or [docs/launch-options.md](https://github.com/VlcekM/MeitouClient/blob/master/docs/launch-options.md) for all launch options.
+Switches are off by default unless noted above. See [Environment variables and flags](Environment-variables-and-flags) or [`docs/launch-options.md`](https://github.com/VlcekM/MeitouClient/blob/master/docs/launch-options.md) for all launch options.
 
 ### Keep the settings in a file
 
-Instead of a long command, put the options in `meitou.server.json`: in the server data folder (`/data` in Docker), or next to `MeitouClient.exe`. Each key is the option's name in camelCase (as listed in the **Config key** column above). Switches take `true` or `false`, other options a number or text. JSON comments and trailing commas are allowed. An option given on the command line wins over the file, though a switch set to `true` in the file cannot be turned off from the command line.
+Instead of a long command, put the options in `meitou.server.json`: in the server data folder (`/data` in Docker), or next to `MeitouClient.exe`. Each key is the option's name in camelCase (as listed in the **Config key** column above). Plain switches take `true` or `false`, `slowshift`, `adaptiveSendRate` and `adminPauseKey` accept either booleans or `"on"`/`"off"` strings, and other `on|off` options (`releaseNormalSpeed`, `ragdollProxy`, `animationProxy`, `pinCores`, `hugePages`) take `"on"` or `"off"` strings. JSON comments and trailing commas are allowed. An option given on the command line wins over the file, though a switch set to `true` in the file cannot be turned off from the command line.
 
 ```json
 {
@@ -146,21 +160,22 @@ Instead of a long command, put the options in `meitou.server.json`: in the serve
 }
 ```
 
-A typo, unknown key or wrong value type stops the server at start with exit code 2 and the reason in the log. `adminPassword`, `rconPassword` and `hostToken` are supported in `meitou.server.json` (never command-line flags; `MEITOU_ADMIN_PASSWORD`, `MEITOU_RCON_PASSWORD` and `MEITOU_HOST_TOKEN` override them when set).
+A typo, unknown key or wrong value type stops the server at start with exit code `2` and the reason in the log (a port that cannot be opened stops with exit code `8`). `adminPassword`, `rconPassword` and `hostToken` are supported in `meitou.server.json` (never command-line flags; `MEITOU_ADMIN_PASSWORD`, `MEITOU_RCON_PASSWORD` and `MEITOU_HOST_TOKEN` override them when set).
 
 ## How clans play
 
-* **Logging off.** When a player leaves, their characters leave the world once safe: right away in a town or their own base, otherwise after 60 game seconds out of a fight. They come back when the player joins again.
+* **Logging off.** When a player leaves, their characters (along with any NPCs they are carrying) leave the world once safe: right away in a town or their own base, otherwise after 60 game seconds out of a fight. They come back when someone who can control them connects again, pausing briefly while the player finishes loading unless already in combat.
+* **Squad control.** The faction owner picks who controls each squad and promotes leaders (only leaders declare war). Owners see how many offline members are on a squad's control list and can clear them with one tick. A squad whose control list names only former members still stays active while the faction owner is connected, and changing a squad's control list, owner or membership brings departed characters back immediately when someone online can control them. Leaving a clan selects the characters that player brought in so they can take them along.
+* **Allies and coalitions.** Permanent allies and coalition members can repair each other's buildings, doors and gates.
 * **Restart.** When all of a player's characters are dead or out cold, a **Restart** button appears at the top of the HUD (also in the Esc menu). It starts a new clan from the server's game start. A clan its player was alone in is dissolved.
 * **Dissolved clans.** A clan nobody is left in dissolves and frees its name. Its buildings fall to ruin and any nearby faction can claim them.
-* **Leaders.** The faction owner picks who controls each squad and promotes leaders. Only leaders declare war.
 
 ## Manage access and saves
 
 * **Admins** can kick, mute, ban, pause a clan server, announce in chat (`/announce <text>` or `/say <text>`) and use cheats. Set `MEITOU_ADMIN_PASSWORD` on the server before launch, or set `"adminPassword"` in `meitou.server.json` (`MEITOU_ADMIN_PASSWORD` overrides it). In Docker, pass `-e MEITOU_ADMIN_PASSWORD` before the image name to inherit it from your shell. Log in with **F10**, then open **Players** (or press **O**).
 * **Host** privileges include manual saves and loads. Set the same secret in `MEITOU_HOST_TOKEN` (or `"hostToken"` in `meitou.server.json`) on the server and in `MEITOU_HOST_TOKEN` on your own client. In Docker, pass `-e MEITOU_HOST_TOKEN` before the image name. Connect with `MeitouClient.exe --connect your-server-address:27015`.
 * **Invite only** is enabled by creating `multiplayer/allowlist.txt` in the server data folder (`/data` in Docker). Add one player ID per line. Anyone refused sees their ID and can send it to you.
-* **Web administration** is enabled by setting `MEITOU_ADMIN_PASSWORD` (or `"adminPassword"` in `meitou.server.json`) and `--admin-port 8080` (or `adminPort` in `meitou.server.json`). Open `http://127.0.0.1:8080/` and sign in as `admin` with that password. It provides a live player map, chat, moderation (mute, kick, warn, ban), server console, save/load/import controls and searchable character history (`characters.sqlite3`). The map can also show the players' property: each player town, and each town where players own houses, listed with owners and buildings below the map. **Server load** charts the average tick time and the updates sent per second over the last 24 hours (the same figures the server writes to its log every 10 seconds, with a tick profile line by phase and system), with a collapsible **Live server stats** panel below it. HTTP Basic sends credentials in clear text: keep the default `127.0.0.1` bind and use an SSH tunnel for remote access, or in Docker use `--admin-bind 0.0.0.0` with `-p 127.0.0.1:8080:8080`. Dedicated servers ignore the file control channel (`MEITOU_CONTROL_DIR`).
+* **Web administration** is enabled by setting `MEITOU_ADMIN_PASSWORD` (or `"adminPassword"` in `meitou.server.json`) and `--admin-port 8080` (or `adminPort` in `meitou.server.json`). Open [http://127.0.0.1:8080/](http://127.0.0.1:8080/) and sign in as `admin` with that password. It provides a live player map, chat, moderation (mute, kick, warn, ban), server console, save/load/import controls and searchable character history (`characters.sqlite3`; dedicated servers also record anonymous player positions every 5 seconds in `positions.sqlite3`). The map can also show the players' property: each player town, and each town where players own houses, listed with owners and buildings below the map. **Server load** charts the average tick time and the updates sent per second over the last 24 hours (the same figures the server writes to its log every 10 seconds, with a tick profile line by phase and system), with a collapsible **Live server stats** panel below it. HTTP Basic sends credentials in clear text: keep the default `127.0.0.1` bind and use an SSH tunnel for remote access, or in Docker use `--admin-bind 0.0.0.0` with `-p 127.0.0.1:8080:8080`. Dedicated servers ignore the file control channel (`MEITOU_CONTROL_DIR`).
 * **Source RCON** is enabled by setting `MEITOU_RCON_PASSWORD` (or `"rconPassword"` in `meitou.server.json`) and `--rcon-port <port>` (or `rconPort`). It binds to `127.0.0.1` by default (`--rcon-bind` changes it; Source RCON sends passwords in plaintext, so expose it only over loopback, SSH tunnel or VPN). Works with standard clients (`mcrcon`, `rcon-cli`, game-server panels). Every command is listed under [Console and RCON commands](#console-and-rcon-commands).
 
 > **Save before stopping.** By default the server rotates three autosaves every 10 minutes of unpaused play. `docker stop` does not save. Use **Host > Save**, the web console, or RCON `stop` (which saves as `shutdown` and exits cleanly) first.
@@ -173,14 +188,14 @@ The web administration page's **Console** and Source RCON run the same commands.
 
 * Up to 8 RCON connections at a time; an idle one is closed after 5 minutes.
 * Five wrong passwords lock that IP address out for 5 minutes.
-* Cheats and world edits apply at once, also while the server is paused, and each one is recorded in the web administration's character history as an `Admin` entry with the command line.
+* Cheats and world edits apply at once, also while the server is paused, and each mutating command is recorded in the web administration's character history as an `Admin` entry with the command line (read-only queries `characters`, `npcs` and `towns` do not create history entries).
 
 ### Naming players, characters and places
 
 | Placeholder | What to type |
 | --- | --- |
 | `<player>` | An identity (`key_...` or `steam_...`, shown by `players`) or an unambiguous player name. Put names with spaces in quotes. |
-| `<who>` | `<player>` for the characters that player has selected, `<player> --char <name>` for one of their characters, `<player> --all` for all of them, or `--id <c:slot.gen>` for any character (ids come from `characters`). |
+| `<who>` | `<player>` for the characters that player has selected, `<player> --char <name>` for one of their characters, `<player> --all` for all of them, or `--id <c:slot.gen>` for any character (ids come from `characters` or `npcs`). |
 | `<place>` | `<x> <z>` coordinates, a town's number or name (from `towns`), or `@<player>` for that player's lead character. |
 | `"<item>"`, `"<record>"`, `"<building>"` | The record's id, its name in any case, or part of its name (the shortest matching name wins). Put names with spaces in quotes. |
 
@@ -219,6 +234,7 @@ After a load, a player can be named only once they have joined again. A clan sti
 | Command | What it does |
 | --- | --- |
 | `characters <player>` | List a player's characters: id, name, state and position. |
+| `npcs <name...>` | Find up to 20 NPCs by part of their name (including dormant NPCs, prisoners and bodies): id (for `--id`), state, position, faction, town and task. |
 | `heal <who> [--limbs]` | Heal characters. `--limbs` gives lost limbs back. |
 | `resuscitate <who>` | Bring dead characters back to life. |
 | `kill <who>` | Kill characters. |
@@ -245,7 +261,7 @@ After a load, a player can be named only once they have joined again. A clan sti
 | --- | --- |
 | `money <player> [delta]` | Add cats to the player's faction, or take them with a negative number. Without a number it shows the purse. |
 | `research <player> all\|reset\|"<tech>" [--forget]` | Finish all research, reset it, or finish one technology (`--forget` forgets it instead). |
-| `cheat <player> <switch> <on\|off>` | Switch a cheat on or off for the player's faction or seat: `stats1000`, `autoheal`, `gigachad`, `onepunch`, `nostumble`, `guard [--radius <m>] [--animals]`, `hidename`, or `controlnpcs`. |
+| `cheat <player> <switch> <on\|off> [--radius <m>] [--animals]` | Switch a cheat on or off for the player's faction or seat: `stats1000`, `autoheal`, `gigachad`, `onepunch`, `nostumble`, `guard` (accepts `--radius` and `--animals`), `hidename`, or `controlnpcs`. |
 | `relation <faction> <other\|all> [value]` | Show the relation between two factions, or set it both ways (-100 to 100). |
 
 ### World
