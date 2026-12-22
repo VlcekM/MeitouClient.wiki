@@ -1,8 +1,8 @@
-Meitou runs standard Kenshi mods (`.mod` data, textures, meshes) out of the box. A **code mod** lets you add C# logic on top: data-phase record edits, simulation systems, dialogue conditions and effects, combat callbacks, custom equipment slots, mod save data, UI extensions, settings, debug and console commands, visual effects, terrain and map patches, and [Harmony](https://harmony.pardeike.net/) patches.
+Meitou runs standard Kenshi mods (`.mod` data, textures, meshes) out of the box. A **code mod** lets you add C# logic on top: data-phase record edits, simulation systems, dialogue conditions and effects, combat callbacks, custom equipment slots, mod save data, UI extensions, settings, translations, debug and console commands, visual effects, terrain and map patches, and [Harmony](https://harmony.pardeike.net/) patches.
 
-This page walks through creating, packaging, and testing a code mod. For a full list of engine hooks, see [Code mod hooks](Code-mod-hooks). For making characters act via custom AI goals, jobs, and orders, see [AI goals and orders](AI-goals-and-orders). The engine-level contract is documented in [`docs/modding.md`](https://github.com/VlcekM/MeitouClient/blob/master/docs/modding.md).
+This page walks through creating, packaging, and testing a code mod. For a full list of engine hooks, see [Code mod hooks](Code-mod-hooks). For making characters act via custom AI goals, jobs, and orders, see [AI goals and orders](AI-goals-and-orders). The engine-level contract is documented in [docs/modding.md](https://github.com/VlcekM/MeitouClient/blob/master/docs/modding.md).
 
-- **Current code-mod API version:** **10** (API 10 adds mod-fired shots and turret rules for a mod's own guns, `DrawTurret`, and container section rules asked about a container's main grid, API 9 adds networked commands and snapshot extras for multiplayer, API 8 adds container sections, item slots in mod windows, item picker categories and production holds, API 7 adds the native Meitou HUD (`c.MeitouUi`), API 6 adds map patches, API 5 adds terrain patches, API 4 adds carriers, moving meshes, generated sounds, world objects, mod windows, and console commands, API 3 adds [AI goals and orders](AI-goals-and-orders), and API 2 adds mod dependencies and version ranges). API 1 through 9 mods still load; see [Moving from API 1 or 2](AI-goals-and-orders#moving-from-api-1-or-2) if you used removed hooks.
+- **Current code-mod API version:** **10** (API 10 adds mod-fired shots and turret rules for a mod's own guns, `DrawTurret`, and container section rules asked about a container's main grid; API 9 adds networked commands and snapshot extras for multiplayer; API 8 adds container sections, item slots in mod windows, item picker categories and production holds; API 7 adds the native Meitou HUD (`c.MeitouUi`); API 6 adds map patches; API 5 adds terrain patches; API 4 adds carriers, moving meshes, generated sounds, world objects, mod windows, and console commands; API 3 adds [AI goals and orders](AI-goals-and-orders); and API 2 adds mod dependencies and version ranges). API 1 through 9 mods still load; see [Moving from API 1 or 2](AI-goals-and-orders#moving-from-api-1-or-2) if you used removed hooks.
 - BepInEx is not supported. For RE_Kenshi plugins, see [RE_Kenshi compatibility](RE_Kenshi-compatibility).
 
 ## A code mod in five minutes
@@ -28,7 +28,7 @@ This page walks through creating, packaging, and testing a code mod. For a full 
    </Project>
    ```
 
-   Note: Releases after v0.17.1 no longer ship separate `Meitou.Modding.dll` or `Meitou.Ui.dll` files; both are merged into `MeitouClient.dll`. Mods built against v0.17.1 or earlier need to be rebuilt.
+   Note: Releases after v0.17.1 no longer ship separate `Meitou.Modding.dll` or `Meitou.Ui.dll` files. The `Meitou.Modding` namespace now spans two assemblies: UI-free contract types (`ModApi`, `IModDataPhase`, `ModDataContext`, `IModSaveData`, `IModDependents`, settings, terrain, maps, navigation, and placement rules) live in `Meitou.Simulation.dll`, while `IMod`, `ModContext`, and UI/renderer-adjacent types live in `MeitouClient.dll` (with type forwarders for moved types). Mods built against v0.17.1 or earlier need to be rebuilt.
 
 3. Implement `IMod` as your entry point:
 
@@ -95,10 +95,10 @@ Version ranges are space-separated comparators that must all be satisfied: `>=`,
 - Meitou loads **enabled** mods in load order. Disabled mod DLLs are never touched. The game never silently reorders your list; the launcher's **Arrange** button calculates a valid order and previews the moves before applying them.
 - If a required dependency is missing, disabled, placed lower in the load order, out of version range, or failed to load, your mod is refused with a clear explanation.
 - A code mod whose feature Meitou has built in natively is skipped automatically so it does not conflict with the built-in setting.
-- Every enabled code mod runs automatically. Enabling a code mod counts as consent; there is no separate trust prompt.
-- Each mod gets its own isolated assembly load context. Game DLLs and Harmony always resolve from the game itself (even if copies sit in your mod folder), so a mod compiled against a slightly different build still loads; use `gameVersion` to restrict releases. Missing members only fail when actually executed. Third-party libraries you bundle load from your own folder, so two mods can safely ship different versions of the same library.
-- If your entry class implements `IModDataPhase`, `EditData` (and optionally `EditLateData`, after every mod's `EditData` has merged) runs on a single thread while game data is being loaded, before scenes, navmeshes, or population tables are built. See [Data phase](Code-mod-hooks#data-phase).
-- `Initialize` runs **once** on a background thread after game data finishes loading and before any world is created.
+- Every enabled code mod runs automatically when you start the game: enabling a code mod counts as consent (the old `trustedCodeMods` setting is no longer read). In the launcher (v1.28.0+), **Join** and **Continue** ask for confirmation before enabling any currently disabled C# code mod, and v1.30.0 adds **Leave new mods disabled** so you can review newly subscribed or local mods before enabling them.
+- Each mod gets its own isolated assembly load context (no unload or hot reload at runtime). Game DLLs and Harmony always resolve from the game itself (even if copies sit in your mod folder), so a mod compiled against a slightly different build still loads; use `gameVersion` to restrict releases. Missing members only fail when actually executed. Third-party libraries you bundle load from your own folder, so two mods can safely ship different versions of the same library.
+- If your entry class implements `IModDataPhase` (directly or through a base class in the same assembly), `EditData` (and optionally `EditLateData`, after every mod's `EditData` has merged) runs on a single thread while game data is being loaded, before scenes, navmeshes, or population tables are built. A base class defined in another assembly (such as a framework) is not detected by the metadata scan. See [Data phase](Code-mod-hooks#data-phase).
+- `Initialize` runs **once** on a background thread after game data finishes loading and before any world is created. Registration calls only record pending entries, so UI and GPU registrations succeed under `--no-gpu` as well.
 - If `Initialize` throws an exception, your mod is unloaded cleanly: all of its registrations are discarded, its Harmony patches are rolled back, and the game continues normally.
 
 ## What you can register
@@ -168,8 +168,8 @@ c.AddEquipmentSlot(new ModSlot("mymod_hands", 10, 2, 2, 300, 120)); // section, 
 `ModSlot` lives in `Meitou.Simulation.Items` (available after `v0.17.5-nightly.20261112.2`).
 
 - Creates a new inventory section using the first argument as its name. Any `ARMOUR` or `ITEM` record with a matching FCS `slot` value can be equipped there, so your items remain standard `.mod` records (`10` is `ATTACH_GLOVES`, `11` is `ATTACH_NECK`).
-- Allowed `slot` numbers are `4`, `10`, `11`, or `15` and above (other numbers belong to the base game). Colliding with a built-in section name or another mod's name or slot number refuses your mod.
-- By default, each slot holds one item (1 to 20 grid cells wide and tall; `MaxItems` can allow up to `Width * Height` items, and `Secondary = true` allows sharing most existing slots) and behaves like standard worn gear for armour stats, appearance, equipping, trading, looting, and locks.
+- Allowed `slot` numbers are `4`, `10`, `11`, or `15` and above (other numbers belong to the base game). With `Secondary = true`, a slot can share any non-negative FCS slot except `0` (weapons), `7` (none), and `12` (bags). Colliding with a built-in section name or another mod's name or primary slot number refuses your mod.
+- By default, each slot holds one item (1 to 20 grid cells wide and tall) and behaves like standard worn gear for armour stats, appearance, equipping, trading, looting, and locks. Optional init properties on `ModSlot` include `MaxItems` (up to `Width * Height` items), `Secondary` (drag or loot only, never auto-equipped), `RollFromClothing` (generated characters roll an extra item from their `CHARACTER` record's `clothing` list), and `Label` (caption drawn above the slot in the inventory window).
 - Appears in the character and loot windows styled like the belt slot, positioned at `(x, y)` in UI-scale-1 pixels from the window's top-left corner. Choose an empty area since the window will not resize to fit it. Animals do not get custom slots.
 - Saves store the section name. If the save is loaded without your mod, the equipped item safely returns to the character's main inventory grid.
 
@@ -178,9 +178,11 @@ c.AddEquipmentSlot(new ModSlot("mymod_hands", 10, 2, 2, 300, 120)); // section, 
 - Implement `ICombatHitObserver` on a registered system to receive `HitResolved(World, in CombatHit)` for every landed melee hit, projectile hit, and execution blow (including damage dealt, armour absorbed, body part, attacker, and victim). You can read the world and update your own system state, but any changes to the game world should be queued as commands. Throwing an exception disables the observer for that world.
 - Use `c.AddCombatHitFeed(hits => ...)` for visual effects only (blood, hit markers). It runs once per frame on the render thread with all hits since the previous frame. Never touch the simulation world here, and copy any data you need to keep because the list is reused.
 
-### Interface
+### Interface and translations
 
-`c.AddUi(extension)` registers an `IUiExtension` (from `Meitou.Game.Ui` in `MeitouClient.dll`), letting you define custom styles, controls, actions, overrides for vanilla UI, and HUD slot widgets (`UiSlots`). Inside `Register`, you can also attach controls to built-in screens, tweak existing widgets, and add right-click menu rows, panel lines, tooltips, dialogue replies, and fallback fonts (see [Code mod hooks](Code-mod-hooks#interface-and-input)). On API 4 and newer, register custom MyGUI `.layout` windows directly on `ModContext` with `c.AddWindow(...)`. Use `c.Interface` to open built-in screens or mod windows, or control game speed and pause.
+`c.AddUi(extension)` registers an `IUiExtension` (from `Meitou.Game.Ui` in `MeitouClient.dll`), letting you define custom styles, controls, actions, overrides for vanilla UI, and HUD slot widgets (`UiSlots`). Inside `Register`, you can also attach controls to built-in screens, tweak existing widgets, and add right-click menu rows, panel lines, tooltips, dialogue replies, and fallback fonts (see [Code mod hooks](Code-mod-hooks#interface-and-input)). On API 4 and newer, register custom MyGUI `.layout` windows directly on `ModContext` with `c.AddWindow(...)`; on API 7 and newer, extend the Meitou-style HUD via `c.MeitouUi`. Use `c.Interface` to open built-in screens or mod windows, or control game speed and pause.
+
+To localize your mod's UI, settings, menu rows, and key action labels into the active game language (`c.Language`), load gettext catalogues (`locale/<language>/LC_MESSAGES/<domain>.mo` or `.po`) or in-memory key-value pairs with `c.AddTranslations(...)` and format strings through `c.Tr(...)`, `c.TrIn(...)`, and `c.Plural(...)`.
 
 ### Settings
 
@@ -200,9 +202,10 @@ You can register one settings object per mod. Properties with `[Setting]` appear
 - `bool`: toggle switch
 - numeric types: slider (`Min` and `Max` required, optional `Step`)
 - `enum` or `string` with `Options`: dropdown list
-- `string` without `Options`: single-line text box (`MaxLength`, default 256)
+- `string` without `Options`: single-line text box (`MaxLength`, default 256, up to 4096; `Secret = true` masks input)
+- `Action`: clickable button (`Button` sets the button text)
 
-Your property initializers act as defaults, and saved player values are loaded before `AddSettings` returns. Because settings change outside the simulation tick, copy updated values into your simulation during a serial phase.
+`[Setting]` also accepts optional `Hint`, `SubGroup`, `VisibleWhen`, `Header`, `Tab`, and `Look` attributes. Your property initializers act as defaults, and saved player values are loaded before `AddSettings` returns. Because settings change outside the simulation tick, copy updated values into your simulation during a serial phase.
 
 ### Debug menu rows and console commands
 
@@ -253,7 +256,7 @@ static void UseVisitors(ModContext c) => c.Dependency<VisitorsMod>("settlement.v
 
 Never reference an optional dependency's types directly inside `Initialize`, in class fields, or in lambdas created inside `Initialize`. If the optional mod is not installed, the JIT compiler will throw a `FileNotFoundException` when compiling `Initialize`, causing your mod to be refused.
 
-**Building a framework mod:** put your public API in a single DLL listed in `assemblies`, expose an interface that your entry class implements, and bump the major version on breaking changes (so dependents can safely pin `>=1.2.0 <2.0.0`). If dependents register callbacks or data with you, key them by the caller's `c.Id` and implement `IModDependents` to clean them up if a dependent fails to initialize. Also add your `.mod` to dependents' FCS header dependencies so data files sort properly. See [`docs/modding-dependencies.md`](https://github.com/VlcekM/MeitouClient/blob/master/docs/modding-dependencies.md) for full details.
+**Building a framework mod:** put your public API in a single DLL listed in `assemblies`, expose an interface that your entry class implements, and bump the major version on breaking changes (so dependents can safely pin `>=1.2.0 <2.0.0`). If dependents register callbacks or data with you, key them by the caller's `c.Id` and implement `IModDependents` to clean them up if a dependent fails to initialize. Also add your `.mod` to dependents' FCS header dependencies so data files sort properly. See [docs/modding-dependencies.md](https://github.com/VlcekM/MeitouClient/blob/master/docs/modding-dependencies.md) for full details.
 
 Saves record which code mods were active in `meitou-mods/environment.json`. If you later load the save with a mod removed, updated, or reordered, the game shows a notice and loads the save anyway.
 
