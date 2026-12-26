@@ -109,8 +109,11 @@ Pass flags after the Docker image name or on the Windows command line, or set th
 | `--suspend-abandoned-shops` | `suspendAbandonedShops` | off | Suspend shops of inactive or dissolved factions (uses `abandonedHouseReclaim` days; resumes on return). |
 | `--town-property-upkeep <0-100>` | `townPropertyUpkeep` | `2` | Daily % upkeep (per game day, charged while online) on player-owned NPC-town real estate (`0` disables). |
 | `--outpost-upkeep <t0,t1,t2,t3>` | `outpostUpkeep` | `250,500,1000,2000` (Clans), else `0` | Daily Cats per active player outpost by tier 0-3, charged while online (`0` disables; itemized in Plots). |
+| `--offline-upkeep` | `offlineUpkeep` | off | Charge NPC-town property and outpost upkeep at midnight even when the faction is offline. |
+| `--no-offline-rent` | `noOfflineRent` | off | Skip recurring house lease and inn rental charges while the tenant is offline. |
+| `--rent-grace-hours <0-2400>` | `rentGraceHours` | `24` | Game hours an overdue house lease or inn rental rent is retried before ending (`0` ends immediately). |
 | `--town-house-buyback <0-100>` | `townHouseBuyback` | `75` | % of current city price refunded when returning a town house (`0` disables). |
-| `--max-houses-per-town <0-1000>` | `maxHousesPerTown` | `0` (unlimited) | Max houses one human faction may own or rent per town. |
+| `--max-houses-per-town <0-1000>` | `maxHousesPerTown` | `1` (0 unlimited) | Max houses one human faction may own or rent per town. |
 | `--abandoned-house-reclaim <0-3650>` | `abandonedHouseReclaim` | `14` | Reclaim player-owned city houses after this many real days of clan inactivity (`0` disables). |
 | `--abandoned-building-dismantle <0-3650>` | `abandonedBuildingDismantle` | `0` (off) | Dismantle solo, unallied inactive factions' player-built buildings after this many real days into a claimable stash. |
 | `--remove-empty-outposts on\|off` | `removeEmptyOutposts` | `on` | Remove player outposts once no meaningful structures remain. |
