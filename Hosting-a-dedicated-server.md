@@ -107,8 +107,8 @@ Pass flags after the Docker image name or on the Windows command line, or set th
 | `--market-order-expiry <0-3650>` | `marketOrderExpiry` | `0` (off) | Expire inactive player shop buy orders after this many real days (goods and funds preserved). |
 | `--hide-unfunded-buy-orders` | `hideUnfundedBuyOrders` | off | Hide unfunded player shop buy orders and cap advertised counts to affordable units. |
 | `--suspend-abandoned-shops` | `suspendAbandonedShops` | off | Suspend shops of inactive or dissolved factions (uses `abandonedHouseReclaim` days; resumes on return). |
-| `--town-property-upkeep <0-100>` | `townPropertyUpkeep` | `1` | Daily % upkeep (per game day) on player-owned NPC-town real estate (`0` disables). |
-| `--outpost-upkeep <t0,t1,t2,t3>` | `outpostUpkeep` | `100,200,400,800` (Clans), else `0` | Daily Cats per active player outpost by tier 0-3 (`0` disables; itemized in Plots). |
+| `--town-property-upkeep <0-100>` | `townPropertyUpkeep` | `2` | Daily % upkeep (per game day, charged while online) on player-owned NPC-town real estate (`0` disables). |
+| `--outpost-upkeep <t0,t1,t2,t3>` | `outpostUpkeep` | `250,500,1000,2000` (Clans), else `0` | Daily Cats per active player outpost by tier 0-3, charged while online (`0` disables; itemized in Plots). |
 | `--town-house-buyback <0-100>` | `townHouseBuyback` | `75` | % of current city price refunded when returning a town house (`0` disables). |
 | `--max-houses-per-town <0-1000>` | `maxHousesPerTown` | `0` (unlimited) | Max houses one human faction may own or rent per town. |
 | `--abandoned-house-reclaim <0-3650>` | `abandonedHouseReclaim` | `14` | Reclaim player-owned city houses after this many real days of clan inactivity (`0` disables). |
