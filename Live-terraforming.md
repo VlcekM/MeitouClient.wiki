@@ -6,19 +6,21 @@ In original Kenshi, the world map is frozen the moment the game boots. Changing 
 - Dig inland below sea level (world height `100`) and watch water flood the valley, shoreline foam form, and characters start swimming, or raise new dry land out of the sea.
 - Paint dirt trails, grass meadows, or cobble roads directly onto the ground and watch desert scrub and bushes clear along the path automatically.
 - Turn dry desert into a rainy swamp mid-campaign: ground textures, trees and grass, sky lighting, falling rain, puddles, ambient audio, and roaming wildlife all switch over live.
+- Suppress vanilla buildings, towns, and static map props per zone on the fly, and bring them back intact whenever the patch is removed.
+- Stream in new regions or expand beyond the vanilla continent smoothly by shifting the virtual world origin with the camera, sliding live squads and bases cleanly, and hibernating off-map player outposts with their stored items and IDs intact across saves.
 - Revert any edit back to the original landscape instantly, or blend it back gradually over time.
 
-These capabilities are available through `context.Terrain` (heightmaps, added in v0.26.1 / API 5) and `context.Maps` (ground paint, biomes, and areas, added in v0.27.0 / API 6). For general code-mod setup, see [Writing code mods](Writing-code-mods) and [Code mod hooks](Code-mod-hooks).
+These capabilities are available through `context.Terrain` (heightmaps, added in v0.26.1 / API 5), `context.Maps` (ground paint, biomes, and areas, added in v0.27.0 / API 6), and the world-streaming hooks (`MapKind.Clear`, virtual zone origin shifts, building hibernation, and `WorldShift`, added in v0.47.0; set `gameVersion` in `meitou.json` when relying on v0.47.0+ features). For general code-mod setup, see [Writing code mods](Writing-code-mods) and [Code mod hooks](Code-mod-hooks).
 
 ## How live patches work
 
 Instead of overwriting Kenshi's base map files, a mod submits named rectangular overlays called patches (`TerrainPatch` and `MapPatch`).
 
-Each patch has a string identifier that MeitouClient automatically prefixes with `<modId>/`, so different mods never overwrite one another. Submitting the same identifier updates that patch in place, overlapping patches stack with the later one winning, and removing a patch restores whatever sits underneath.
+Each patch has a string identifier that MeitouClient automatically prefixes with `<modId>/`, so different mods never overwrite one another. Submitting the same identifier updates that patch in place, overlapping patches stack with the later one winning (except `MapKind.Clear`, where active patches combine by bitwise OR so separate mods clearing different layers never erase each other's flags), and removing a patch restores whatever sits underneath.
 
 You are not restricted to rectangular edits either. Passing an optional boolean mask (`owned`) lets a patch carve a circle, winding river, curved road, or irregular clearing while leaving unmasked cells untouched so the base map or another mod's patch shows through.
 
-Active changes are saved automatically per save in `meitou-terrain.dat` and `meitou-maps.dat` (neither file is written if no patches are active), restored on load, folded into the deterministic state hash, and replicated to connected clients in multiplayer.
+Active changes are saved automatically per save in `meitou-terrain.dat` and `meitou-maps.dat` (neither file is written if no patches are active and the virtual zone origin is `(0, 0)`), restored on load, folded into the deterministic state hash, and replicated to connected clients in multiplayer.
 
 ## What updates automatically (and what stays fixed)
 
@@ -29,11 +31,11 @@ When a mod applies or removes a live patch, MeitouClient recalculates only the a
 - Characters standing within 12 world units of the ground move vertically with terrain changes in the same tick (characters on building floors or in the air are left untouched; headless worlds without a heightmap reader do not move characters).
 - Trees, grass, resource rocks, navmesh foliage obstacles, footsteps, dust surfaces, and foliage sound emitters re-lay themselves over touched zones when height, paint, or biomes change.
 - Area changes update weather, fog, wind, ambience, music, area banners, weather particles, bird flocks, faction home territories, no-go zones, campaign targets, resource fields, and homeless patrols on the next tick.
+- `MapKind.Clear` patches suppress boot-time static content per zone live: `MapPatch.ClearFeatures` hides `features.dat` rocks, wrecks, floors, navmesh geometry, and ragdoll collision, while `MapPatch.ClearBuildings` suppresses boot-time `leveldata` buildings, distant town impostors, fixed building footprints, navmesh and ragdoll building geometry, town resident spawns (unloading active towns cleanly into stored platoons without wiping them), and unloaded saved platoons in cleared zones while keeping player-built runtime buildings intact. Removing the patch restores everything underneath.
 
 A few things remain fixed at boot:
 
-- Existing town buildings placed in level data at boot do not move vertically when terrain shifts underneath them.
-- Static map props from `features.dat` stay where they were placed unless a mod clears them at boot.
+- Existing vanilla town buildings placed in level data at boot do not move vertically when terrain shifts underneath them (use `MapKind.Clear` with `MapPatch.ClearBuildings` if you want to suppress a vanilla town while reshaping its zones).
 - Existing loaded wild squads stay until their zone unloads, and faction nests stay where they were rolled from the base map.
 - The 2D world map image (`GUI_Map.dds`) is loaded at boot rather than patched by `context.Maps`.
 
@@ -80,25 +82,63 @@ context.Maps.Remove(MapKind.Paint, "clearing-paint");
 - Terrain refreshes run on a background worker (`TerrainStreamer`) and only re-read the fine drawn window when a patch intersects it. Updating smaller feathered areas or streaming outer frontier chunks instead of rewriting a huge region in a single tick keeps frame times smooth.
 - Heightmap patches store absolute 16-bit heights rather than relative offsets. Passing an `owned` boolean mask lets two mods edit different parts of the same terrain cell and remove their own patches without erasing each other.
 
-## Swappable regions and alternate maps
+## Expanding the world and streaming regions (v0.47.0+)
 
-Because all four map layers can be changed live and saved per playthrough, a mod can swap between distinct regions (separate islands, continents, or remote territories) inside a single save without relying on a seamless mid-walk wrap or hiding unloaded areas in unused corners of the map.
+Starting in MeitouClient v0.47.0, four built-in engine hooks work alongside terrain and map patches so code mods can add large new regions next to the vanilla continent, swap between separate territories inside one save, or stream an open floating-origin world without Harmony patches or hiding unloaded areas in unused corners of the map.
 
-Unloaded regions live purely as lightweight data in memory and in the save file, not hidden somewhere else on the map. When the player triggers a region transition, the mod stashes the current region's buildings, stored items, and local squads into data, clears or replaces the active terrain, paint, biome, and area patches with the destination region's patches, and restores whatever belongs in the destination. If a region's base terrain comes from deterministic noise keyed by region or virtual chunk coordinates, unchanged ground never has to be saved on disk; save files only hold player terrain deltas, stashed structures, and stored items.
+### 1. Clear vanilla content per zone (`MapKind.Clear`)
 
-Two practical catches are worth planning for ahead of time:
+Submit a `MapPatch` with `MapKind.Clear` on the 64 by 64 zone grid using `MapPatch.ClearFeatures` (`1`), `MapPatch.ClearBuildings` (`2`), or `MapPatch.ClearAll` (`3`). This lets a mod temporarily clear vanilla towns, residents, and `features.dat` props over the zones it wants to reuse for a new region, then restore the original Kenshi towns and props intact when the player returns by removing the clear patch. Because clear patches combine by bitwise OR across mods, one mod clearing rocks will never undo another mod's building clear in the same zone.
 
-- Clear static `features.dat` props inside the playable area at boot (and place your own props per region) so vanilla rocks do not linger across swapped regions.
-- Because `context.Terrain.Set` takes effect on the next tick, snap teleported or newly placed characters to the target `HeightAt(x, z)` when arrival coincides with a large height change so they do not briefly drop onto the previous ground height.
+### 2. Shift the virtual zone origin and camera together (`context.Maps.SetOrigin`)
 
-## Current limits for seamless endless worlds
+Procedural foliage seeds, grass placement, terrain and cliff shader coordinates, and weather puddle noise normally key off physical world coordinates. When a mod shifts terrain across physical zones so a player can keep walking across an expanded region, calling `context.Maps.SetOrigin(zoneX, zoneZ, cameraShiftX, cameraShiftZ)` offsets those world-space systems by whole zones so overlapping foliage and grass GPU slots slide in place instead of blinking or re-seeding, and terrain and puddle patterns stay visually continuous.
 
-Swapping regions during a travel transition works well today. By contrast, a seamless mid-walk floating-origin wrap (quietly shifting the world under walking characters as they cross borders) still runs into a few engine boundaries that a pure code mod cannot solve on its own in stock MeitouClient:
+Passing `cameraShiftX` and `cameraShiftZ` (in world units) holds back simulation tick-ahead until the shifted frame lands and moves the camera atomically on the exact same frame as the wrap, keeping occlusion culling (`HizPyramid`) and temporal upscaling history clean. Read the active virtual origin at any time with `context.Maps.Origin`.
 
-- `ModFrame.CameraEye` and `ModFrame.CameraTarget` are read-only, so a mod cannot yet shift the camera on the exact same frame as a simulation wrap.
-- Foliage placement (`FoliageWorld`), rain puddles and splashes (`WeatherSurfaces`), terrain cliff and ground texture coordinates, occlusion culling (`HizPyramid`), and temporal upscaling history all key off physical world coordinates. Shifting patched terrain across zones without engine-side origin offsets causes foliage to re-seed and blink and can briefly disturb occlusion and upscaler history.
-- Moving a walking squad cleanly mid-stride requires shifting queued order waypoints and active path waypoints alongside the final destination. Because Kenshi lets players run multiple distant squads and bases at once, explicit region switching paired with lightweight abstract off-map simulation (and hibernating buildings while keeping their identifiers intact) fits the game far better than trying to keep distant regions physically loaded at the same time.
-- The 2D world map screen (`GUI_Map.dds`) is fixed at boot, so a mod that swaps regions needs its own UI overlay if it wants the 2D map to match the active region.
+### 3. Slide live squads, buildings, and items (`WorldShift.ShiftCoordinates`)
+
+From a serial simulation phase, call `WorldShift.ShiftCoordinates(world, deltaXz, groundHeight, shiftBuilding, shiftUnloadedPlatoons)` to shift live world coordinates together in one step:
+
+- Non-hibernated player buildings, their machines, fixtures, and non-twin, non-hibernated outposts shift together (pass a `shiftBuilding` predicate to shift only selected buildings).
+- Living characters shift in both hot buffers while keeping active walking paths, road routes, and queued orders aligned and invalidating stale in-flight async path replies so walking squads keep striding without stalling.
+- Squads, loaded platoons (plus unloaded platoons when `shiftUnloadedPlatoons: true`), and loose ground items shift together.
+- Pass `groundHeight: null` to preserve vertical `Y` coordinates (important when characters may be standing on upper building floors), or supply a height callback to snap shifted characters and outpost centers to the new terrain elevation.
+- To shift a character's queued move points on their own without shifting the whole world, call `cold.OrderQueue.ShiftPoints(delta3)`.
+
+### 4. Hibernate off-map player outposts (`BuildingRegistry.SetHibernated`)
+
+When the player leaves a region or scrolls an outpost outside the active window, park its player buildings with `world.Buildings.SetHibernated(world, site, hibernated: true)` instead of destroying and recreating them. Hibernated buildings keep their exact `Id`, `Town`, `Parent`, and machine or container contents across saves (`meitou hibernated` and `meitou hibernated y`, written only while true), while stepping out of rendering, navmesh, fixtures, power grids, crafting, build gizmos, and shops.
+
+When every non-destroyed building in an outpost is hibernated (`world.Buildings.IsTownHibernated(townNumber)`), the outpost hides from the outpost panel and refitting while staying intact in `world.Buildings.Towns`. When the player returns to that region, call `world.Buildings.SetHibernated(world, site, hibernated: false, position: newPos)` to wake each building back into the live world at its current physical coordinates (updating its machine and fixtures automatically). Check `world.Buildings.HasHibernated` for a fast zero-cost check when no buildings are hibernated.
+
+### Example: clearing zones, hibernating a camp, and shifting cleanly
+
+```csharp
+// 1. Suppress vanilla buildings and features across a 3x3 zone block (host thread)
+uint[] clearAll = new uint[9];
+Array.Fill(clearAll, MapPatch.ClearAll);
+context.Maps.Set(new MapPatch(MapKind.Clear, "frontier-clear", zoneX0, zoneZ0, 3, 3, clearAll));
+
+// 2. Shift virtual zone origin by (+1, 0) zones while moving the camera back by one zone (-4608, 0)
+const float zoneSize = 4608f;
+var (curVx, curVz) = context.Maps.Origin;
+context.Maps.SetOrigin(curVx + 1, curVz, -zoneSize, 0f);
+
+// 3. Inside your tick system's serial phase: hibernate an out-of-window building and shift live entities
+world.Buildings.SetHibernated(world, farSite, hibernated: true);
+WorldShift.ShiftCoordinates(world, new Vector2(-zoneSize, 0f), groundHeight: null);
+
+// Later, when the player returns to that region, wake the building at its new physical position
+world.Buildings.SetHibernated(world, farSite, hibernated: false, position: restoredPos);
+```
+
+### Design tradeoffs to plan for
+
+- Kenshi lets players split squads across distant towns and run multiple bases at once, and in multiplayer different players can stand on opposite sides of the continent. A floating-origin wrap shifts the physical world around one active focal area at a time, so for large world expansions alongside the vanilla continent (such as adding a new landmass past the edge of the map), pairing region transitions or border crossings with `MapKind.Clear`, hibernated outposts, and lightweight off-map simulation fits Kenshi better than trying to keep distant regions physically loaded simultaneously.
+- Unloaded regions can live purely as lightweight data in memory and in `IModSaveData` rather than occupying corners of the physical map. If a region's base terrain comes from deterministic noise or external heightmap tiles keyed by virtual coordinates, save files only need to store player terrain deltas, hibernated or stashed structures, and region state.
+- The 2D world map background (`GUI_Map.dds`) is still fixed at boot. Pair `AddMapMarkers`, `AddMapMarkerFilter`, and `AddMapInput` (or a custom UI overlay) when you want the world map screen to display an expanded or swapped region.
+- Because `context.Terrain.Set` applies on the next tick, snap teleported or arriving characters to the destination `HeightAt(x, z)` when a transition changes elevation sharply, and leave `groundHeight` as `null` in `WorldShift.ShiftCoordinates` whenever characters might be standing on upper building floors.
 
 ## Technical reference
 
@@ -110,13 +150,15 @@ All grids share the same world origin: column `0` is at `X = -147456` and row `0
 | `MapKind.Paint` | `new_overlay.X.Y.png` | 8,192 x 8,192 | 36 units | 128 x 128 | 2,048 | Little-endian `uint` RGBA (`R` in low byte): `R`/`G` grass, `B` dirt, `A` road |
 | `MapKind.Biome` | `biomemap.png`, `blendMap.png`, `blendinfo.dat` | 1,024 x 1,024 | 288 units | 16 x 16 | 1,024 | Strength `0..255` for named `BIOMES` record (`MapPatch.MaxBiomeBytes` = 1,024 UTF-8 bytes) |
 | `MapKind.Area` | `areasmap.tga` | 64 x 64 | 4,608 units | 1 x 1 | 64 | `BIOME_GROUP` color `0xRRGGBB` (`0` = unpainted) |
+| `MapKind.Clear` | Boot static content (v0.47.0+) | 64 x 64 | 4,608 units | 1 x 1 | 64 | Bitmask composed by bitwise OR: `ClearNone` (`0`), `ClearFeatures` (`1`), `ClearBuildings` (`2`), `ClearAll` (`3`) |
 
 Additional API details:
 
 - A world holds up to 4,096 active terrain patches (`ModTerrain.MaxPatches`) and up to 4,096 active patches per `MapKind` (`ModMaps.MaxPatches`) across all mods combined. Patch identifiers are at most 1,024 UTF-8 bytes (`GridPatch.MaxIdBytes`).
-- `context.Terrain` provides `ReadSamples(column0, row0, columns, rows)`, `HeightAt(x, z)`, `ReadBaseSamples`, `BaseHeightAt`, `Ids`, and `Find` (returning unprefixed identifiers). `context.Maps` provides `Ids(kind)` and `Find(kind, id)`. `MapPatch` provides static helpers `GridSize(kind)`, `MaxSide(kind)`, `SampleSize(kind)`, and `ToSample(kind, x, z)` (clamped `(Column, Row)`).
-- `Set` and `Remove` return `bool` (`false` before the first world starts) and apply on the next tick, or before the next frame while the game is paused. `MapKind.Biome` keeps the 5 heaviest biomes per cell and rebuilds the 3 by 3 slot-mask quadtrees automatically (unknown `BIOMES` identifiers paint nothing and log once). On reload, saved area patches apply as one change, so newly added sector ordering can differ slightly from multiple sequential edits in one continuous run.
-- Terrain saves to `meitou-terrain.dat` (`MTRP` format 1) and maps save to `meitou-maps.dat` (`MMAP` format 1) at the root of the save folder. Active patches fold into the world state hash (`meitou-tools mod-check`) only while at least one patch is active. In multiplayer, both `TerrainPatches` and `MapPatches` replicate to clients (`ReplicaGround` publishes to `TerrainEditLayer.Shared`, and `NavStreamer.UpdateReplicaNav` streams the updated navmesh).
+- `context.Terrain` provides `ReadSamples(column0, row0, columns, rows)`, `HeightAt(x, z)`, `ReadBaseSamples`, `BaseHeightAt`, `Ids`, and `Find` (returning unprefixed identifiers). `context.Maps` provides `Ids(kind)`, `Find(kind, id)`, `SetOrigin(zoneX, zoneZ)`, `SetOrigin(zoneX, zoneZ, cameraShiftX, cameraShiftZ)`, and `Origin`. `MapPatch` provides static helpers `GridSize(kind)`, `MaxSide(kind)`, `SampleSize(kind)`, and `ToSample(kind, x, z)` (clamped `(Column, Row)`).
+- `Set`, `Remove`, and `SetOrigin` return `bool` (`false` before the first world starts) and apply on the next tick, or before the next frame while the game is paused. `MapKind.Biome` keeps the 5 heaviest biomes per cell and rebuilds the 3 by 3 slot-mask quadtrees automatically (unknown `BIOMES` identifiers paint nothing and log once). On reload, saved area patches apply as one change, so newly added sector ordering can differ slightly from multiple sequential edits in one continuous run.
+- Building hibernation and coordinate shift APIs (v0.47.0+, serial phases): `BuildingRegistry.SetHibernated(world, site, hibernated, position)`, `BuildingRegistry.HasHibernated`, `BuildingRegistry.IsTownHibernated(townNumber)`, `BuildSite.Hibernated`, `OrderQueue.ShiftPoints(delta)`, and `WorldShift.ShiftCoordinates(world, deltaXz, groundHeight, shiftBuilding, shiftUnloadedPlatoons)`.
+- Terrain saves to `meitou-terrain.dat` (`MTRP` format 1) and maps save to `meitou-maps.dat` at the root of the save folder (`MMAP` format 1 when only paint, biome, or area patches are active; `MMAP` format 2 when `Clear` patches or a nonzero virtual zone origin are active; both formats load back). Active patches and nonzero virtual zone origins fold into the world state hash (`meitou-tools mod-check`) only while active. In multiplayer, both `TerrainPatches` and `MapPatches` (including `Clear` and the virtual zone origin) replicate to clients (`ReplicaGround` publishes to `TerrainEditLayer.Shared`, and `NavStreamer.UpdateReplicaNav` streams the updated navmesh).
 
 ## Choosing between live patches and static map files
 
