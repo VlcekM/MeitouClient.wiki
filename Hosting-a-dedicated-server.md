@@ -108,9 +108,11 @@ Pass flags after the Docker image name or on the Windows command line, or set th
 | `--hide-unfunded-buy-orders` | `hideUnfundedBuyOrders` | off | Hide unfunded player shop buy orders and cap advertised counts to affordable units. |
 | `--suspend-abandoned-shops` | `suspendAbandonedShops` | off | Suspend shops of inactive or dissolved factions (uses `abandonedHouseReclaim` days; resumes on return). |
 | `--town-property-upkeep <0-100>` | `townPropertyUpkeep` | `1` | Daily % upkeep (per game day) on player-owned NPC-town real estate (`0` disables). |
+| `--outpost-upkeep <t0,t1,t2,t3>` | `outpostUpkeep` | `100,200,400,800` (Clans), else `0` | Daily Cats per active player outpost by tier 0-3 (`0` disables; itemized in Plots). |
 | `--town-house-buyback <0-100>` | `townHouseBuyback` | `75` | % of current city price refunded when returning a town house (`0` disables). |
 | `--max-houses-per-town <0-1000>` | `maxHousesPerTown` | `0` (unlimited) | Max houses one human faction may own or rent per town. |
 | `--abandoned-house-reclaim <0-3650>` | `abandonedHouseReclaim` | `14` | Reclaim player-owned city houses after this many real days of clan inactivity (`0` disables). |
+| `--abandoned-building-dismantle <0-3650>` | `abandonedBuildingDismantle` | `0` (off) | Dismantle solo, unallied inactive factions' player-built buildings after this many real days into a claimable stash. |
 | `--remove-empty-outposts on\|off` | `removeEmptyOutposts` | `on` | Remove player outposts once no meaningful structures remain. |
 | `--reclaim-notice <0-2400>` | `reclaimNotice` | `24` | Game hours of notice for eminent domain reclaims and landlord lease notices (`0` = immediate). |
 | `--no-landlords` | `noLandlords` | off | Disable outpost house sales/transfers, eminent domain reclaims, and renting (town-house sales stay). |
@@ -310,4 +312,5 @@ Web Console and Source RCON share the same commands (`help [command]` for usage)
 | `ruin <house id>` | Turn an unowned town house back into a ruin. |
 | `respawnvendor <town>\|--all [--squads]` | Immediately respawn missing vendors (`vendorRespawn` on; `--squads` restores missing shop squads). |
 | `build "<building>" <x> <z> --player <p> [--yaw <deg>]` | Place a finished building owned by a player's faction. |
-| `dismantle <building id>` / `unbuild <building id>` | Dismantle player-built building with refund, or remove without refund. |
+| `dismantle <building id>` / `dismantle --all\|<place> --radius <m> [--player <p\|clan>]` | Dismantle one building (with refund) or bulk-dismantle into each faction's claimable HUD stash. |
+| `unbuild <building id>` | Remove a player-built building without refund. |
