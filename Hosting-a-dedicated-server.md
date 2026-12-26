@@ -112,6 +112,7 @@ Pass flags after the Docker image name or on the Windows command line, or set th
 | `--offline-upkeep` | `offlineUpkeep` | off | Charge NPC-town property and outpost upkeep at midnight even when the faction is offline. |
 | `--no-offline-rent` | `noOfflineRent` | off | Skip recurring house lease and inn rental charges while the tenant is offline. |
 | `--rent-grace-hours <0-2400>` | `rentGraceHours` | `24` | Game hours an overdue house lease or inn rental rent is retried before ending (`0` ends immediately). |
+| `--real-day-billing` | `realDayBilling` | off | Bill NPC-town property upkeep, outpost upkeep, house leases and inn rentals per real UTC day instead of per game day. |
 | `--town-house-buyback <0-100>` | `townHouseBuyback` | `75` | % of current city price refunded when returning a town house (`0` disables). |
 | `--max-houses-per-town <0-1000>` | `maxHousesPerTown` | `1` (0 unlimited) | Max houses one human faction may own or rent per town. |
 | `--abandoned-house-reclaim <0-3650>` | `abandonedHouseReclaim` | `14` | Reclaim player-owned city houses after this many real days of clan inactivity (`0` disables). |
